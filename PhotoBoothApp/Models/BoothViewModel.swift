@@ -6,7 +6,12 @@ import UIKit
 @Observable
 @MainActor
 final class BoothViewModel {
-    private(set) var state: BoothState = .idle
+    private(set) var state: BoothState = .idle {
+        didSet {
+            guard oldValue != state else { return }
+            syncVisionWithState()
+        }
+    }
     private(set) var eventConfig: EventConfig
     private(set) var template: EventTemplate?
     private(set) var captureSession: CaptureSession?
@@ -20,7 +25,23 @@ final class BoothViewModel {
     private(set) var editorSnapshot: EditorSnapshot = .initial
     private(set) var availableStyles: [StyleDescriptor] = []
     private(set) var reviewSecondsRemaining: Int?
+    private(set) var feedbackSecondsRemaining: Int?
     private(set) var isRebuildingComposite = false
+    private(set) var reviewSummary = ReviewSummary(reviewCount: 0, averageRating: 0, tagCounts: [:])
+
+    var autoCaptureEnabled = KioskSettings.autoCaptureEnabled {
+        didSet {
+            KioskSettings.autoCaptureEnabled = autoCaptureEnabled
+            syncVisionConfiguration()
+        }
+    }
+
+    var handPoseTriggerEnabled = KioskSettings.handPoseTriggerEnabled {
+        didSet {
+            KioskSettings.handPoseTriggerEnabled = handPoseTriggerEnabled
+            syncVisionConfiguration()
+        }
+    }
 
     var canUndoEditor: Bool { !editorUndoStack.isEmpty }
     var showsReviewTimeoutWarning: Bool {
@@ -29,20 +50,59 @@ final class BoothViewModel {
     }
 
     let camera = CameraManager()
+    let reviewStore = ReviewStore()
     private let templateLoader = TemplateLoader()
     private let compositor = TemplateCompositor()
     private let editor = ImageEditorEngine()
+    private let visionMonitor = VisionCaptureMonitor()
 
     private var editorUndoStack: [EditorSnapshot] = []
     private var countdownTask: Task<Void, Never>?
     private var reviewTimerTask: Task<Void, Never>?
+    private var feedbackTimerTask: Task<Void, Never>?
     private var compositeRebuildTask: Task<Void, Never>?
     private static let countdownSeconds = 3
 
     init(eventConfig: EventConfig = .sample) {
         self.eventConfig = eventConfig
         loadTemplate()
+        configureVisionMonitor()
+        syncVisionWithState()
         Task { await loadEditorStyles() }
+    }
+
+    private func configureVisionMonitor() {
+        syncVisionConfiguration()
+        visionMonitor.onReadyForCapture = { [weak self] in
+            Task { @MainActor in
+                self?.handleVisionReady()
+            }
+        }
+        camera.onVideoSampleBuffer = { [visionMonitor] buffer in
+            visionMonitor.enqueue(sampleBuffer: buffer)
+        }
+    }
+
+    private func syncVisionConfiguration() {
+        var config = VisionCaptureMonitor.Configuration()
+        config.handPoseTriggerEnabled = KioskSettings.handPoseTriggerEnabled
+        visionMonitor.updateConfiguration(config)
+    }
+
+    private func syncVisionWithState() {
+        switch state {
+        case .idle:
+            visionMonitor.setMode(.off)
+        case .framing:
+            visionMonitor.setMode(.framing)
+        case .capturing, .reviewEdit, .printShare, .feedback:
+            visionMonitor.setMode(.paused)
+        }
+    }
+
+    private func handleVisionReady() {
+        guard state == .framing, autoCaptureEnabled else { return }
+        beginCaptureSequence()
     }
 
     func loadTemplate() {
@@ -98,6 +158,7 @@ final class BoothViewModel {
             currentSlotIndex = index
         }
         compositePreview = nil
+        visionMonitor.resetFramingSpell()
         state = .framing
     }
 
@@ -111,10 +172,39 @@ final class BoothViewModel {
     func donePrintShare() {
         guard state == .printShare else { return }
         state = .feedback
+        startFeedbackTimer()
+    }
+
+    func submitFeedback(rating: Int, tags: [String]) {
+        guard state == .feedback, let session = captureSession else { return }
+        let review = SessionReview(
+            eventId: eventConfig.eventId,
+            sessionId: session.sessionId,
+            rating: rating,
+            tags: tags
+        )
+        Task {
+            try? await reviewStore.insert(review)
+            await refreshReviewSummary()
+        }
     }
 
     func finishFeedback() async {
         guard state == .feedback else { return }
+        stopFeedbackTimer()
+        await camera.stopSession()
+        resetSession()
+        state = .idle
+    }
+
+    func refreshReviewSummary() async {
+        reviewSummary = await reviewStore.summary()
+    }
+
+    func exitAdminToIdle() async {
+        stopFeedbackTimer()
+        stopReviewTimer()
+        cancelCountdown()
         await camera.stopSession()
         resetSession()
         state = .idle
@@ -194,12 +284,14 @@ final class BoothViewModel {
             await handleCapturedImage(image)
         } catch {
             lastErrorMessage = error.localizedDescription
+            visionMonitor.resetFramingSpell()
             state = .framing
         }
     }
 
     private func handleCapturedImage(_ image: UIImage) async {
         guard var session = captureSession, let template else {
+            visionMonitor.resetFramingSpell()
             state = .framing
             return
         }
@@ -213,9 +305,11 @@ final class BoothViewModel {
         if session.allSlotsFilled(in: template) {
             await enterReviewEdit()
         } else if wasRetake {
+            visionMonitor.resetFramingSpell()
             state = .framing
         } else if let next = template.orderedSlotIds.firstIndex(where: { session.slotImages[$0] == nil }) {
             currentSlotIndex = next
+            visionMonitor.resetFramingSpell()
             state = .framing
         } else {
             await enterReviewEdit()
@@ -306,6 +400,31 @@ final class BoothViewModel {
         reviewSecondsRemaining = nil
     }
 
+    private func startFeedbackTimer() {
+        stopFeedbackTimer()
+        feedbackSecondsRemaining = KioskSettings.feedbackAutoResetSeconds
+        feedbackTimerTask = Task { [weak self] in
+            guard let self else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                guard let remaining = self.feedbackSecondsRemaining else { return }
+                if remaining <= 1 {
+                    self.feedbackSecondsRemaining = 0
+                    await self.finishFeedback()
+                    return
+                }
+                self.feedbackSecondsRemaining = remaining - 1
+            }
+        }
+    }
+
+    private func stopFeedbackTimer() {
+        feedbackTimerTask?.cancel()
+        feedbackTimerTask = nil
+        feedbackSecondsRemaining = nil
+    }
+
     private func handleReviewTimeout() async {
         guard state == .reviewEdit else { return }
         await cancelToIdle()
@@ -319,7 +438,9 @@ final class BoothViewModel {
     private func resetSession() {
         cancelCountdown()
         stopReviewTimer()
+        stopFeedbackTimer()
         compositeRebuildTask?.cancel()
+        visionMonitor.resetFramingSpell()
         captureSession = nil
         compositePreview = nil
         currentSlotIndex = 0

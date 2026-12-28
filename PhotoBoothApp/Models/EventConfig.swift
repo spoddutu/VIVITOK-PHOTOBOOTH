@@ -9,12 +9,15 @@ struct EventConfig: Codable, Sendable, Identifiable {
     /// Bundle name of the template JSON (without extension).
     let templateBundleName: String
     let galleryBaseURL: String
+    /// Optional Google Reviews URL shown as QR when guest taps 5 stars.
+    let googleReviewURL: String?
 
     static let sample = EventConfig(
         eventId: "sample-event",
         displayName: "VIVITOK Sample",
         templateBundleName: "sample_template",
-        galleryBaseURL: "https://yourdomain.com/s/"
+        galleryBaseURL: "https://yourdomain.com/s/",
+        googleReviewURL: nil
     )
 }
 

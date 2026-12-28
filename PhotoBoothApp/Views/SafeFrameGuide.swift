@@ -2,16 +2,14 @@ import SwiftUI
 
 /// Safe-zone guide overlay on the live mirror preview.
 struct SafeFrameGuide: View {
-    var insetRatio: CGFloat = 0.08
-
     var body: some View {
         GeometryReader { geo in
-            let inset = geo.size.width * insetRatio
+            let normalized = SafeFrameGeometry.safeRectNormalized(containerSize: geo.size)
             let rect = CGRect(
-                x: inset,
-                y: inset * 1.2,
-                width: geo.size.width - inset * 2,
-                height: geo.size.height - inset * 2.4
+                x: normalized.origin.x * geo.size.width,
+                y: normalized.origin.y * geo.size.height,
+                width: normalized.width * geo.size.width,
+                height: normalized.height * geo.size.height
             )
             ZStack {
                 RoundedRectangle(cornerRadius: 24)

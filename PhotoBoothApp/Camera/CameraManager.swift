@@ -29,7 +29,12 @@ final class CameraManager: NSObject {
 
     let session = AVCaptureSession()
     private let photoOutput = AVCapturePhotoOutput()
+    private let videoOutput = AVCaptureVideoDataOutput()
+    private let videoQueue = DispatchQueue(label: "com.vivitok.camera.video", qos: .userInitiated)
     private var captureDevice: AVCaptureDevice?
+
+    /// Called on `videoQueue` with each preview frame (for Vision).
+    nonisolated(unsafe) var onVideoSampleBuffer: (@Sendable (CMSampleBuffer) -> Void)?
 
     /// Device bound to the active session (for preview rotation coordinator).
     var previewDevice: AVCaptureDevice? { captureDevice }
@@ -98,6 +103,20 @@ final class CameraManager: NSObject {
         } else {
             photoOutput.isHighResolutionCaptureEnabled = true
         }
+
+        videoOutput.alwaysDiscardsLateVideoFrames = true
+        videoOutput.videoSettings = [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+        ]
+        videoOutput.setSampleBufferDelegate(self, queue: videoQueue)
+        if session.canAddOutput(videoOutput) {
+            session.addOutput(videoOutput)
+        }
+        if let connection = videoOutput.connection(with: .video) {
+            connection.automaticallyAdjustsVideoMirroring = false
+            connection.isVideoMirrored = false
+        }
+
         session.commitConfiguration()
 
         let captureSession = session
@@ -109,6 +128,7 @@ final class CameraManager: NSObject {
 
     func stopSession() async {
         guard isRunning else { return }
+        onVideoSampleBuffer = nil
         let captureSession = session
         await Task.detached {
             captureSession.stopRunning()
@@ -157,6 +177,17 @@ final class CameraManager: NSObject {
             }
             photoOutput.capturePhoto(with: settings, delegate: self)
         }
+    }
+}
+
+extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
+    nonisolated func captureOutput(
+        _ output: AVCaptureOutput,
+        didOutput sampleBuffer: CMSampleBuffer,
+        from connection: AVCaptureConnection
+    ) {
+        guard let handler = onVideoSampleBuffer else { return }
+        handler(sampleBuffer)
     }
 }
 

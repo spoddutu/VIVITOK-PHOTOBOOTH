@@ -2,33 +2,52 @@ import SwiftUI
 
 struct BoothRootView: View {
     @State private var viewModel = BoothViewModel()
+    @State private var showAdminPin = false
+    @State private var showAdminShell = false
 
     var body: some View {
-        Group {
-            switch viewModel.state {
-            case .idle:
-                AttractView(eventName: viewModel.eventConfig.displayName) {
-                    Task { await viewModel.tapStart() }
-                }
+        ZStack(alignment: .topLeading) {
+            Group {
+                switch viewModel.state {
+                case .idle:
+                    AttractView(eventName: viewModel.eventConfig.displayName) {
+                        Task { await viewModel.tapStart() }
+                    }
 
-            case .framing, .capturing:
-                LiveCaptureView(viewModel: viewModel)
+                case .framing, .capturing:
+                    LiveCaptureView(viewModel: viewModel)
 
-            case .reviewEdit:
-                EditReviewView(viewModel: viewModel)
+                case .reviewEdit:
+                    EditReviewView(viewModel: viewModel)
 
-            case .printShare:
-                ShareView(sessionId: viewModel.captureSession?.sessionId ?? UUID()) {
-                    viewModel.donePrintShare()
-                }
+                case .printShare:
+                    ShareView(sessionId: viewModel.captureSession?.sessionId ?? UUID()) {
+                        viewModel.donePrintShare()
+                    }
 
-            case .feedback:
-                FeedbackView {
-                    Task { await viewModel.finishFeedback() }
+                case .feedback:
+                    FeedbackView(
+                        googleReviewURL: viewModel.eventConfig.googleReviewURL,
+                        secondsRemaining: viewModel.feedbackSecondsRemaining,
+                        onSubmit: { rating, tags in
+                            viewModel.submitFeedback(rating: rating, tags: tags)
+                        },
+                        onFinish: {
+                            Task { await viewModel.finishFeedback() }
+                        }
+                    )
                 }
             }
+            .animation(.easeInOut(duration: 0.25), value: viewModel.stateDescription)
+
+            Color.clear
+                .frame(width: 120, height: 120)
+                .contentShape(Rectangle())
+                .accessibilityHidden(true)
+                .onTapGesture(count: 3) {
+                    showAdminPin = true
+                }
         }
-        .animation(.easeInOut(duration: 0.25), value: viewModel.stateDescription)
         .alert(
             "Something went wrong",
             isPresented: Binding(
@@ -40,6 +59,14 @@ struct BoothRootView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(viewModel.lastErrorMessage ?? "")
+        }
+        .sheet(isPresented: $showAdminPin) {
+            AdminPinView {
+                showAdminShell = true
+            }
+        }
+        .sheet(isPresented: $showAdminShell) {
+            AdminShellView(viewModel: viewModel)
         }
     }
 }

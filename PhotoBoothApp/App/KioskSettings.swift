@@ -5,8 +5,13 @@ enum KioskSettings {
     /// Review/edit screen timeout (requirements: 30–45 s). Operators can change for events.
     static var reviewEditTimeoutSeconds: Int = 40
     static let reviewEditWarningThresholdSeconds = 10
+    static let feedbackAutoResetSeconds: Int = 12
+    static let defaultAdminPIN = "1234"
+    static var autoCaptureEnabled = true
+    static var handPoseTriggerEnabled = false
 
     static func applyAtLaunch() {
         UIApplication.shared.isIdleTimerDisabled = true
+        AdminPinStore.ensureDefaultPinInstalled()
     }
 }

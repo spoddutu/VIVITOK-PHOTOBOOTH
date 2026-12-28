@@ -16,6 +16,12 @@ SOURCES = [
     "Models/BoothViewModel.swift",
     "Camera/CameraManager.swift",
     "Camera/CameraPreviewView.swift",
+    "Vision/SafeFrameGeometry.swift",
+    "Vision/VisionCaptureMonitor.swift",
+    "Reviews/SessionReview.swift",
+    "Reviews/ReviewStore.swift",
+    "Reviews/QRCodeGenerator.swift",
+    "App/AdminPinStore.swift",
     "Templates/TemplateLoader.swift",
     "Templates/TemplateCompositor.swift",
     "Editor/StyleProvider.swift",
@@ -32,6 +38,8 @@ SOURCES = [
     "Views/FeedbackView.swift",
     "Views/BoothRootView.swift",
     "Views/SafeFrameGuide.swift",
+    "Views/AdminPinView.swift",
+    "Views/AdminShellView.swift",
 ]
 
 RESOURCES = [
@@ -91,6 +99,8 @@ def main() -> None:
         "App": [s for s in SOURCES if s.startswith("App/")],
         "Models": [s for s in SOURCES if s.startswith("Models/")],
         "Camera": [s for s in SOURCES if s.startswith("Camera/")],
+        "Vision": [s for s in SOURCES if s.startswith("Vision/")],
+        "Reviews": [s for s in SOURCES if s.startswith("Reviews/")],
         "Templates": [s for s in SOURCES if s.startswith("Templates/")],
         "Editor": [s for s in SOURCES if s.startswith("Editor/")],
         "Views": [s for s in SOURCES if s.startswith("Views/")],
@@ -156,7 +166,7 @@ def main() -> None:
     for gname, paths in groups.items():
         if gname == "TemplateResources":
             lines.append(group_block(group_ids[gname], "Resources", paths, path="Resources"))
-        elif gname in ("App", "Models", "Camera", "Editor", "Views"):
+        elif gname in ("App", "Models", "Camera", "Vision", "Reviews", "Editor", "Views"):
             lines.append(group_block(group_ids[gname], gname, paths, path=gname))
         elif gname == "Templates":
             tpl_swift = paths
@@ -173,7 +183,7 @@ def main() -> None:
     lines.append(f"\t\t{main_group} = {{")
     lines.append("\t\t\tisa = PBXGroup;")
     lines.append("\t\t\tchildren = (")
-    for g in ["App", "Models", "Camera", "Templates", "Editor", "Views", "Resources", "Products"]:
+    for g in ["App", "Models", "Camera", "Vision", "Reviews", "Templates", "Editor", "Views", "Resources", "Products"]:
         if g == "Products":
             lines.append(f"\t\t\t\t{products} /* Products */,")
         else:
