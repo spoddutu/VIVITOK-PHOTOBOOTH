@@ -117,6 +117,26 @@ final class VoiceCommandParserTests: XCTestCase {
         )
     }
 
+    func testPoseGalleryContinue() {
+        var poseContext = setupContext
+        poseContext.setupStep = .pose
+        XCTAssertEqual(
+            parser.parse(text: "continue", state: .sessionSetup(.pose), context: poseContext),
+            .continuePoseGallery
+        )
+    }
+
+    func testRoundCompleteIntents() {
+        XCTAssertEqual(
+            parser.parse(text: "take more", state: .roundComplete, context: context),
+            .takeMorePhotos
+        )
+        XCTAssertEqual(
+            parser.parse(text: "download", state: .roundComplete, context: context),
+            .finishSharing
+        )
+    }
+
     func testFeedbackStarsAndTag() {
         XCTAssertEqual(
             parser.parse(text: "five stars", state: .feedback, context: context),

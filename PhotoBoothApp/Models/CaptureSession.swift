@@ -8,10 +8,12 @@ struct CaptureSession: Sendable {
     let startedAt: Date
 
     private(set) var captureMode: EventTemplate.CaptureMode?
-    private(set) var templateId: String?
-    private(set) var poseId: String?
+    private(set) var templateCatalogId: String?
+    /// Finished layouts in visit order; active in-progress capture uses `slotImages` only.
+    private(set) var completedRounds: [SessionCaptureRound]
+    private(set) var printsConsumedThisSession: Int
 
-    /// Slot id → in-memory capture (Phase 1); later persisted URLs.
+    /// Slot id → in-memory capture for the **active** round.
     private(set) var slotImages: [String: UIImage]
 
     init(sessionId: UUID = UUID(), eventId: String, startedAt: Date = Date()) {
@@ -19,23 +21,36 @@ struct CaptureSession: Sendable {
         self.eventId = eventId
         self.startedAt = startedAt
         self.captureMode = nil
-        self.templateId = nil
-        self.poseId = nil
+        self.templateCatalogId = nil
+        self.completedRounds = []
+        self.printsConsumedThisSession = 0
         self.slotImages = [:]
     }
 
     mutating func recordSetup(
         captureMode: EventTemplate.CaptureMode,
-        templateId: String,
-        poseId: String?
+        templateCatalogId: String
     ) {
         self.captureMode = captureMode
-        self.templateId = templateId
-        self.poseId = poseId
+        self.templateCatalogId = templateCatalogId
     }
 
     mutating func setImage(_ image: UIImage, forSlot slotId: String) {
         slotImages[slotId] = image
+    }
+
+    mutating func appendCompletedRound(_ round: SessionCaptureRound) {
+        completedRounds.append(round)
+    }
+
+    mutating func clearActiveCapture() {
+        captureMode = nil
+        templateCatalogId = nil
+        slotImages = [:]
+    }
+
+    mutating func recordPrintsIssued(_ sheetCount: Int) {
+        printsConsumedThisSession += max(sheetCount, 0)
     }
 
     func image(forSlot slotId: String) -> UIImage? {

@@ -16,7 +16,9 @@ final class BoothViewModel {
     private(set) var activeManifest: EventManifest
     private(set) var manifestDiagnostics: [String] = []
     private(set) var setupChoices: [SessionSetupChoice] = []
-    private(set) var selectedPoseDescriptor: PoseDescriptor?
+    private(set) var poseInspirationPoses: [PoseDescriptor] = []
+    private(set) var poseGalleryPageIndex = 0
+    private(set) var selectedPrintRoundIds: Set<UUID> = []
     private(set) var canSetupGoBack = false
     private(set) var template: EventTemplate?
     private(set) var captureSession: CaptureSession?
@@ -153,19 +155,59 @@ final class BoothViewModel {
         return SessionSharePaths.galleryURL(base: eventConfig.galleryBaseURL, sessionId: sessionId)
     }
 
+    var effectiveMaxPrintsPerSession: Int {
+        max(0, activeManifest.maxPrintsPerSession ?? KioskSettings.maxPrintsPerSession)
+    }
+
+    var printsRemainingThisSession: Int {
+        guard let session = captureSession else { return effectiveMaxPrintsPerSession }
+        return max(0, effectiveMaxPrintsPerSession - session.printsConsumedThisSession)
+    }
+
+    var completedRoundCount: Int {
+        captureSession?.completedRounds.count ?? 0
+    }
+
+    var lastCompletedRoundPreview: UIImage? {
+        captureSession?.completedRounds.last?.composite
+    }
+
+    var shareRoundItems: [ShareRoundItem] {
+        guard let rounds = captureSession?.completedRounds else { return [] }
+        return rounds.enumerated().map { index, round in
+            ShareRoundItem(
+                id: round.id,
+                label: round.displayLabel.isEmpty ? "Layout \(index + 1)" : round.displayLabel,
+                preview: round.composite,
+                isSelected: selectedPrintRoundIds.contains(round.id)
+            )
+        }
+    }
+
     func requestPrint() {
-        guard state == .printShare else { return }
+        guard state == .printShare, activeManifest.printEnabled else { return }
         let copies = printCopies
         voicePrintTask?.cancel()
         voicePrintTask = Task { [weak self] in
-            await self?.performPrint(copies: copies)
+            await self?.performPrintSelected(copiesEach: copies)
+        }
+    }
+
+    func togglePrintRoundSelection(_ roundId: UUID) {
+        guard state == .printShare else { return }
+        if selectedPrintRoundIds.contains(roundId) {
+            selectedPrintRoundIds.remove(roundId)
+        } else {
+            selectedPrintRoundIds.insert(roundId)
         }
     }
 
     func adminTestPrint() {
         Task { [weak self] in
             guard let self else { return }
-            let image = self.compositePreview ?? Self.placeholderTestPrintImage()
+            let image = self.lastCompletedRoundPreview
+                ?? self.compositePreview
+                ?? Self.placeholderTestPrintImage()
             await self.silentPrintManager.adminTestPrint(image: image)
         }
     }
@@ -180,11 +222,26 @@ final class BoothViewModel {
         pendingUploadCount = await offlineQueueStore.pendingCount()
     }
 
-    private func performPrint(copies: Int) async {
-        guard let composite = compositePreview else { return }
+    private func performPrintSelected(copiesEach: Int) async {
+        guard var session = captureSession else { return }
+        let selected = session.completedRounds.filter { selectedPrintRoundIds.contains($0.id) }
+        guard !selected.isEmpty else {
+            lastErrorMessage = "Select at least one layout to print."
+            return
+        }
+        let sheetsNeeded = selected.count * copiesEach
+        if sheetsNeeded > printsRemainingThisSession {
+            lastErrorMessage = "Not enough prints left this visit. Select fewer layouts or copies."
+            return
+        }
+
         voiceSession.pauseForPrint()
-        await silentPrintManager.print(image: composite, copies: copies)
+        for round in selected {
+            await silentPrintManager.print(image: round.composite, copies: copiesEach)
+        }
         await silentPrintManager.processRetryQueue()
+        session.recordPrintsIssued(sheetsNeeded)
+        captureSession = session
         voiceSession.resumeAfterPrint()
     }
 
@@ -309,6 +366,16 @@ final class BoothViewModel {
             undoEditor()
         case .printCopies(let copies):
             voiceRequestPrint(copies: copies)
+        case .continuePoseGallery:
+            continueFromPoseGallery()
+        case .poseGalleryNext:
+            advancePoseGalleryPage(delta: 1)
+        case .poseGalleryPrevious:
+            advancePoseGalleryPage(delta: -1)
+        case .takeMorePhotos:
+            takeMorePhotos()
+        case .finishSharing:
+            proceedToPrintShare()
         case .finishSession:
             voiceFinishCurrentStage()
         case .setRating(let rating):
@@ -336,7 +403,7 @@ final class BoothViewModel {
         lastVoicePrintAt = now
         voicePrintTask?.cancel()
         voicePrintTask = Task { [weak self] in
-            await self?.performPrint(copies: copies)
+            await self?.performPrintSelected(copiesEach: copies)
         }
     }
 
@@ -377,7 +444,7 @@ final class BoothViewModel {
             visionMonitor.setMode(.off)
         case .framing:
             visionMonitor.setMode(.framing)
-        case .capturing, .reviewEdit, .printShare, .feedback:
+        case .capturing, .reviewEdit, .roundComplete, .printShare, .feedback:
             visionMonitor.setMode(.paused)
         }
     }
@@ -414,12 +481,9 @@ final class BoothViewModel {
             lines.append("  \(mode.guestDisplayName): \(count) template(s)")
         }
         lines.append("Poses: \(activeManifest.poses.count)")
+        lines.append("Print: \(activeManifest.printEnabled ? "enabled" : "QR only")")
+        lines.append("Max prints/session: \(activeManifest.maxPrintsPerSession ?? KioskSettings.maxPrintsPerSession)")
         return lines
-    }
-
-    func poseHintImage() -> UIImage? {
-        guard let pose = selectedPoseDescriptor else { return nil }
-        return poseThumbnail(for: pose)
     }
 
     func poseThumbnail(for pose: PoseDescriptor) -> UIImage? {
@@ -469,7 +533,9 @@ final class BoothViewModel {
         compositePreview = nil
         template = nil
         templateLayoutURL = nil
-        selectedPoseDescriptor = nil
+        poseInspirationPoses = []
+        poseGalleryPageIndex = 0
+        selectedPrintRoundIds = []
         resetEditorState()
         setupContext = SessionSetupContext()
         setupStepsShown = []
@@ -507,9 +573,8 @@ final class BoothViewModel {
             setupContext.selectedCaptureMode = mode
         case .template(let entry):
             setupContext.selectedTemplateCatalogId = entry.id
-        case .pose(let pose):
-            setupContext.selectedPoseId = pose.id
-            selectedPoseDescriptor = pose
+        case .pose:
+            break
         }
     }
 
@@ -517,15 +582,30 @@ final class BoothViewModel {
         switch step {
         case .captureMode:
             setupContext = SessionSetupContext()
-            selectedPoseDescriptor = nil
         case .template:
             setupContext.selectedTemplateCatalogId = nil
-            setupContext.selectedPoseId = nil
-            selectedPoseDescriptor = nil
         case .pose:
-            setupContext.selectedPoseId = nil
-            selectedPoseDescriptor = nil
+            poseGalleryPageIndex = 0
         }
+    }
+
+    func setPoseGalleryPage(index: Int) {
+        guard !poseInspirationPoses.isEmpty else { return }
+        let clamped = min(max(index, 0), poseInspirationPoses.count - 1)
+        poseGalleryPageIndex = clamped
+    }
+
+    func advancePoseGalleryPage(delta: Int) {
+        setPoseGalleryPage(index: poseGalleryPageIndex + delta)
+    }
+
+    func continueFromPoseGallery() {
+        guard case .sessionSetup(.pose) = state else { return }
+        Task { await advanceSessionSetup(from: .pose, afterUserSelection: true) }
+    }
+
+    func speakPoseHint(_ text: String) {
+        voiceSession.speakGuestHint(text)
     }
 
     private func advanceSessionSetup(from step: SessionSetupStep? = nil, afterUserSelection: Bool = false) async {
@@ -535,6 +615,20 @@ final class BoothViewModel {
 
         while index < steps.count {
             let currentStep = steps[index]
+
+            if currentStep == .pose {
+                let poses = manifestLoader.availablePoses(manifest: activeManifest)
+                if poses.isEmpty {
+                    index += 1
+                    continue
+                }
+                poseInspirationPoses = poses
+                poseGalleryPageIndex = 0
+                setupChoices = poses.map { .pose($0) }
+                await presentSetupStep(.pose, choices: setupChoices)
+                return
+            }
+
             let choices = manifestLoader.choices(for: currentStep, manifest: activeManifest, context: setupContext)
 
             if choices.isEmpty {
@@ -598,7 +692,7 @@ final class BoothViewModel {
             let loaded = try templateLoader.loadTemplate(from: layoutURL)
             template = loaded
             templateLayoutURL = layoutURL.deletingLastPathComponent()
-            session.recordSetup(captureMode: mode, templateId: entry.id, poseId: setupContext.selectedPoseId)
+            session.recordSetup(captureMode: mode, templateCatalogId: entry.id)
             captureSession = session
         } catch {
             lastErrorMessage = error.localizedDescription
@@ -613,9 +707,6 @@ final class BoothViewModel {
             return
         }
         cameraSessionStarted = true
-        if let hint = selectedPoseDescriptor?.ttsHint {
-            voiceSession.speakGuestHint(hint)
-        }
         state = .framing
     }
 
@@ -696,6 +787,57 @@ final class BoothViewModel {
         guard state == .reviewEdit, reviewPhase == .composite else { return }
         stopReviewTimer()
         retakeSlotId = nil
+        Task { await commitCurrentRoundAndPromptContinue() }
+    }
+
+    private func commitCurrentRoundAndPromptContinue() async {
+        guard var session = captureSession,
+              let template,
+              let composite = compositePreview,
+              let mode = session.captureMode,
+              let catalogId = session.templateCatalogId else { return }
+
+        var editedSlots: [String: UIImage] = [:]
+        for slotId in template.orderedSlotIds {
+            guard let raw = session.image(forSlot: slotId) else { continue }
+            editedSlots[slotId] = await renderSlotImage(slotId: slotId, raw: raw)
+        }
+
+        let label = activeManifest.templateCatalogEntry(id: catalogId)?.displayName ?? template.displayName
+        let round = SessionCaptureRound(
+            templateCatalogId: catalogId,
+            captureMode: mode,
+            displayLabel: label,
+            composite: composite,
+            slotImages: editedSlots,
+            slotEditorSnapshots: slotEditorSnapshots
+        )
+        session.appendCompletedRound(round)
+        session.clearActiveCapture()
+        captureSession = session
+
+        compositePreview = nil
+        self.template = nil
+        templateLayoutURL = nil
+        resetEditorState()
+        currentSlotIndex = 0
+
+        state = .roundComplete
+    }
+
+    func takeMorePhotos() {
+        guard state == .roundComplete else { return }
+        setupContext = SessionSetupContext()
+        setupStepsShown = []
+        setupChoices = []
+        poseInspirationPoses = []
+        canSetupGoBack = false
+        Task { await advanceSessionSetup(from: .captureMode) }
+    }
+
+    func proceedToPrintShare() {
+        guard state == .roundComplete, let session = captureSession, !session.completedRounds.isEmpty else { return }
+        selectedPrintRoundIds = Set(session.completedRounds.map(\.id))
         state = .printShare
         beginSessionShare()
     }
@@ -709,22 +851,37 @@ final class BoothViewModel {
     }
 
     private func exportAndEnqueueSession() async {
-        guard let session = captureSession, let template, let composite = compositePreview else { return }
-
-        var editedSlots: [String: UIImage] = [:]
-        for slotId in template.orderedSlotIds {
-            guard let raw = session.image(forSlot: slotId) else { continue }
-            editedSlots[slotId] = await renderSlotImage(slotId: slotId, raw: raw)
-        }
+        guard let session = captureSession, !session.completedRounds.isEmpty else { return }
 
         let config = ObjectStorageConfig.loadFromBundle()
+        var payloads: [SessionShareRoundPayload] = []
+
+        for (index, round) in session.completedRounds.enumerated() {
+            guard let entry = activeManifest.templateCatalogEntry(id: round.templateCatalogId) else { continue }
+            let layoutURL = BoothContentPaths.layoutFileURL(fileName: entry.layoutFileName)
+            guard let loadedTemplate = try? templateLoader.loadTemplate(from: layoutURL) else { continue }
+            let label = round.displayLabel.isEmpty ? "Layout \(index + 1)" : round.displayLabel
+            payloads.append(
+                SessionShareRoundPayload(
+                    roundId: round.id,
+                    label: label,
+                    template: loadedTemplate,
+                    slotImages: round.slotImages,
+                    composite: round.composite
+                )
+            )
+        }
+
+        guard !payloads.isEmpty else {
+            shareStatusMessage = "Could not prepare photos for sharing."
+            return
+        }
+
         do {
             try await SessionShareCoordinator.prepareAndEnqueue(
                 eventId: session.eventId,
                 sessionId: session.sessionId,
-                template: template,
-                slotImages: editedSlots,
-                composite: composite,
+                rounds: payloads,
                 store: offlineQueueStore,
                 config: config
             )
@@ -1110,7 +1267,9 @@ final class BoothViewModel {
         compositePreview = nil
         template = nil
         templateLayoutURL = nil
-        selectedPoseDescriptor = nil
+        poseInspirationPoses = []
+        poseGalleryPageIndex = 0
+        selectedPrintRoundIds = []
         setupContext = SessionSetupContext()
         setupStepsShown = []
         setupChoices = []

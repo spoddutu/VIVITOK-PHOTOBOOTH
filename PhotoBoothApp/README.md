@@ -23,7 +23,8 @@ python3 scripts/generate_xcodeproj.py
 5. At attract, tap **Tap to Start** — a new `sessionId` (UUID) is created for the guest session.
 6. **Live capture:** mirrored preview, safe-frame guide, **Tap to Snap**; 3-second countdown lives under `capturing` (not a top-level state). Exposure, focus, and white balance lock before each still.
 7. Capture all slots for your template, then **Review:** select a slot to **Retake** or **Edit** (optional).
-8. **Looks Good** → **Print & Share** (silent AirPrint, session QR, background upload queue) → **Done** → **Feedback** → **Finish** returns to attract.
+8. **Looks Good** → **Round complete** (take more layouts or continue) → **Print & Share** (one QR per visit, select layouts to print, session print budget) → **Done** → **Feedback** → **Finish** returns to attract.
+9. Session setup **pose** step is a **swipe gallery** of cue photos (not a single-pose picker).
 
 Simulator uses a **placeholder camera** when no AVFoundation device exists; use a **physical iPad** for real camera, mirroring, and rotation behavior.
 

@@ -7,6 +7,7 @@ enum BoothState: Equatable, Sendable {
     case framing
     case capturing(CaptureSubphase)
     case reviewEdit
+    case roundComplete
     case printShare
     case feedback
 }

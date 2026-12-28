@@ -15,7 +15,11 @@ struct BoothRootView: View {
                     }
 
                 case .sessionSetup(let step):
-                    SessionSetupView(viewModel: viewModel, step: step)
+                    if step == .pose {
+                        PoseInspirationView(viewModel: viewModel)
+                    } else {
+                        SessionSetupView(viewModel: viewModel, step: step)
+                    }
 
                 case .framing, .capturing:
                     LiveCaptureView(viewModel: viewModel)
@@ -23,19 +27,24 @@ struct BoothRootView: View {
                 case .reviewEdit:
                     EditReviewView(viewModel: viewModel)
 
+                case .roundComplete:
+                    RoundCompleteView(viewModel: viewModel)
+
                 case .printShare:
                     ShareView(
-                        compositePreview: viewModel.compositePreview,
                         galleryURL: viewModel.galleryURLForSession ?? viewModel.eventConfig.galleryBaseURL,
                         shareStatus: viewModel.shareStatusMessage,
                         printStatus: viewModel.silentPrintManager.lastErrorMessage,
                         isPrinting: viewModel.silentPrintManager.isPrinting,
+                        printEnabled: viewModel.activeManifest.printEnabled,
+                        printsRemaining: viewModel.printsRemainingThisSession,
+                        roundItems: viewModel.shareRoundItems,
                         copies: $viewModel.printCopies,
                         voiceStatus: viewModel.voiceSession.displayStatus,
-                        onPrint: { viewModel.requestPrint() }
-                    ) {
-                        viewModel.donePrintShare()
-                    }
+                        onToggleRound: { viewModel.togglePrintRoundSelection($0) },
+                        onPrint: { viewModel.requestPrint() },
+                        onDone: { viewModel.donePrintShare() }
+                    )
 
                 case .feedback:
                     FeedbackView(

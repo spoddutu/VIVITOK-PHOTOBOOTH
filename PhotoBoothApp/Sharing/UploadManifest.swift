@@ -31,13 +31,23 @@ struct PendingUploadRow: Sendable, Identifiable {
 struct GalleryManifest: Codable, Sendable {
     let sessionId: String
     let eventId: String
+    /// Latest round composite for legacy gallery clients.
     let compositeURL: String
+    /// Legacy single-layout slot list; empty when `rounds` is populated.
     let slots: [Slot]
+    let rounds: [Round]?
     let updatedAt: String
 
     struct Slot: Codable, Sendable {
         let slotId: String
         let url: String
+    }
+
+    struct Round: Codable, Sendable {
+        let roundId: String
+        let label: String
+        let compositeURL: String
+        let slots: [Slot]
     }
 }
 

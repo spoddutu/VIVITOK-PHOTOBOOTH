@@ -11,7 +11,22 @@ enum KioskSettings {
     static var handPoseTriggerEnabled = false
     static var voiceCommandsEnabled = true
     static var maxPrintCopies = 3
+    /// Total physical sheets allowed per guest session (across all print actions).
+    static var maxPrintsPerSession = 2
     static let printDebounceSeconds: TimeInterval = 2
+
+    private static let maxPrintsPerSessionKey = "kiosk.maxPrintsPerSession"
+
+    static func bindMaxPrintsPerSession(_ value: Int) {
+        maxPrintsPerSession = max(0, value)
+        UserDefaults.standard.set(maxPrintsPerSession, forKey: maxPrintsPerSessionKey)
+    }
+
+    static func loadPersistedPrintLimits() {
+        if UserDefaults.standard.object(forKey: maxPrintsPerSessionKey) != nil {
+            maxPrintsPerSession = UserDefaults.standard.integer(forKey: maxPrintsPerSessionKey)
+        }
+    }
     /// Optional Kodak AirPrint URL (e.g. ipp://...) saved when operators bind a printer in admin.
     static var kodakPrinterURLString = ""
 
@@ -27,6 +42,7 @@ enum KioskSettings {
     }
 
     static func applyAtLaunch() {
+        loadPersistedPrintLimits()
         UIApplication.shared.isIdleTimerDisabled = true
         AdminPinStore.ensureDefaultPinInstalled()
         BoothContentSeeder.seedIfNeeded()

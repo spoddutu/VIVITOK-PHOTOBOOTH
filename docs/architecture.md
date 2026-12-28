@@ -90,7 +90,9 @@ stateDiagram-v2
   Capturing --> Framing: Multi-slot incomplete
   Capturing --> ReviewEdit: Burst complete
   ReviewEdit --> Framing: Retake slot
-  ReviewEdit --> PrintShare: Looks good / Next
+  ReviewEdit --> RoundComplete: Looks good
+  RoundComplete --> SessionSetup: Take more photos
+  RoundComplete --> PrintShare: Download / print
   PrintShare --> Feedback: Print / Done
   Feedback --> Idle: Timeout 10-15s / Done
   SessionSetup --> Idle: Cancel
@@ -107,14 +109,15 @@ stateDiagram-v2
 | State | Vision | Speech recognition | Primary views |
 | --- | --- | --- | --- |
 | `idle` | Off | Off | `AttractView` |
-| `sessionSetup` | Off | Active when voice enabled (Phase 4+) | `SessionSetupView` (mode → template → pose substeps) |
+| `sessionSetup` | Off | Active when voice enabled (Phase 4+) | `SessionSetupView` / `PoseInspirationView` (mode → template → pose gallery) |
 | `framing` | ~5 fps face (+ optional hand); Phase 3+ | Active after Phase 4 | `LiveCaptureView` |
 | `capturing` | Paused (countdown + shutter) | Paused | `LiveCaptureView` |
 | `reviewEdit` | Paused | Active (touch primary for sliders) | `EditReviewView` |
+| `roundComplete` | Paused | Active | `RoundCompleteView` |
 | `printShare` | Paused | Active (debounced print commands) | `ShareView` |
 | `feedback` | Paused | Active | `FeedbackView` |
 
-**Session setup (`sessionSetup`):** A single booth state with an internal `SessionSetupStep` (`captureMode` → `template` → `pose`). `BoothViewModel` advances through steps using the active **event manifest** ([requirements.md §2.A](./requirements.md#a-guest-facing-modes--attract-screen)): show a picker only when **2+** choices exist; otherwise resolve the sole item, default template for the mode, or skip poses. Multiple steps may collapse in one main-actor pass so the guest sees zero UI when everything is predetermined. Camera **`startSession()`** runs only when leaving setup for `framing`. Selected `EventTemplate` and optional `PoseDescriptor` are stored on `CaptureSession` (or view model) for the rest of the session.
+**Session setup (`sessionSetup`):** A single booth state with an internal `SessionSetupStep` (`captureMode` → `template` → `pose`). Mode/template use tile pickers with auto-skip when **0–1** choices; **pose** shows a **paged inspiration gallery** when **1+** pose assets exist (browse only — no locked pose id). **`roundComplete`** lets guests take another round (same `sessionId`, new `SessionCaptureRound`) or proceed to share/print. Camera **`startSession()`** runs when leaving setup for `framing` (and stays up across rounds until Done/timeout).
 
 **Admin:** Any state → `AdminPinView` overlay (PIN); exiting admin tears down listening if a session was abandoned.
 
@@ -243,8 +246,9 @@ protocol StyleProvider {
 | `EventManifest` | `eventId`, display name, gallery URL, enabled capture modes, `templates[]` (bundle name, `captureMode`, labels, aliases), `poses[]` (asset, title, TTS, aliases), per-mode `defaultTemplateBundleName` |
 | `EventTemplate` | Decoded layout JSON: `templateId`, `captureMode`, canvas, slots, overlay path |
 | `PoseDescriptor` | `id`, display title, bundle image path, optional spoken hint |
-| `CaptureSession` | `sessionId`, `eventId`, chosen `templateId`, optional `poseId`, startedAt, slot captures, composite URL |
-| `BoothState` | Enum: `idle`, `sessionSetup`, `framing`, `capturing`, `reviewEdit`, `printShare`, `feedback`; setup carries `SessionSetupStep`; capturing carries `CaptureSubphase` |
+| `CaptureSession` | `sessionId`, `eventId`, active-round slot captures, `completedRounds[]`, `printsConsumedThisSession`, startedAt |
+| `SessionCaptureRound` | One finished layout: template id, mode, slot images, editor snapshots, composite |
+| `BoothState` | Enum: `idle`, `sessionSetup`, `framing`, `capturing`, `reviewEdit`, `roundComplete`, `printShare`, `feedback`; setup carries `SessionSetupStep`; capturing carries `CaptureSubphase` |
 | `SessionReview` | `sessionId`, `rating`, `tags[]`, `createdAt`, `synced` flag |
 | `UploadManifest` | Ordered list of keys, checksums, states: pending \| uploading \| done \| failed |
 

@@ -30,13 +30,13 @@
 - **Session setup (after Tap to Start, before live camera):** Configurable per event via an **event manifest** (see §2.D). Touch and session-scoped voice apply at each step that is shown. Steps auto-skip when the event does not offer a choice (see table below). On Start: create `sessionId`, play session chime, start voice when enabled; **do not** start the camera or Vision until setup completes and the app enters `framing`.
   1. **Capture mode** — which capture pattern the guest wants.
   2. **Template** — frame/overlay layout for the chosen mode (filtered from templates preloaded for the event).
-  3. **Pose inspiration** — optional guest-facing pose gallery (image + spoken hint); distinct from Vision **hand-pose** auto-capture triggers in §2.B.
+  3. **Pose inspiration** — optional **paged gallery** of reference photos (swipe + optional spoken hint). Guests browse cues, then tap **Continue to photos**; they do **not** lock in a single pose for the session. Distinct from Vision **hand-pose** auto-capture triggers in §2.B.
 
 | Step | Show picker when | Auto-proceed when |
 | --- | --- | --- |
 | Capture mode | Event enables **2+** capture modes | **0–1** mode: use the sole enabled mode or event default |
 | Template | **2+** templates listed for the chosen capture mode | **1** template: select silently; **0** listed: use the event’s **default template** for that mode (bundled fallback — must be defined in manifest) |
-| Pose | **2+** poses configured for the event (or for the chosen template, if scoped that way) | **1** pose: apply silently; **0** poses: continue with no pose hint |
+| Pose gallery | **1+** pose images configured for the event | **0** poses: skip step |
 
 - **Capture mode values (v1):**
   - **Single 4×6** postcard (`single_4x6`)
@@ -99,7 +99,8 @@
 
 ### G. Silent printing & grouped session QR sharing
 
-- **Silent AirPrint** (`UIPrintInteractionController`): Cache selected `UIPrinter` for Kodak 6×4; `print(to:)` with no confirmation sheet; configurable copy limits and 2×6 auto-cut.
+- **Silent AirPrint** (`UIPrintInteractionController`): Cache selected `UIPrinter` for Kodak 6×4; `print(to:)` with no confirmation sheet; configurable copy limits and 2×6 auto-cut. **`printEnabled`** per event manifest — when off, guests get QR/download only.
+- **Print budget per guest session:** Configurable max **physical sheets** per `sessionId` (admin + optional manifest override). Share screen lets guests **select which saved layouts** to print; copies per action are capped separately.
 - **One QR per group session:**
   - Assign each capture sequence a unique `sessionId` (UUID).
   - Upload individual shots and final composite to S3 or Cloudflare R2 at `events/{eventId}/sessions/{sessionId}/`.
@@ -145,7 +146,7 @@
 
 Guest flow uses `BoothState` — **not** a separate top-level countdown state. Countdown and shutter live under **`capturing`**; Vision and speech recognition pause there.
 
-`idle` → **`sessionSetup`** (0–3 guest screens; auto-skip when unconfigured) → `framing` → `capturing` → (`framing` if more slots) → `reviewEdit` → `printShare` → `feedback` → `idle`
+`idle` → **`sessionSetup`** (0–3 guest screens; auto-skip when unconfigured) → `framing` → `capturing` → (`framing` if more slots) → `reviewEdit` → **`roundComplete`** (take more photos → `sessionSetup` again, same `sessionId`) → `printShare` → `feedback` → `idle`
 
 `sessionSetup` resolves capture mode → template → optional pose, then starts the camera and enters `framing`. Cancel from setup or framing returns to `idle` and tears down the session.
 

@@ -17,6 +17,8 @@ struct VoiceCommandParser: Sendable {
             return .none
         case .reviewEdit:
             return parseReviewEdit(phrase, context: context)
+        case .roundComplete:
+            return parseRoundComplete(phrase)
         case .printShare:
             return parsePrintShare(phrase)
         case .feedback:
@@ -27,6 +29,17 @@ struct VoiceCommandParser: Sendable {
     private func parseSessionSetup(_ phrase: String, context: VoiceParseContext) -> VoiceIntent {
         if matches(phrase, any: ["cancel", "stop", "exit", "never mind", "nevermind"]) {
             return .cancel
+        }
+        if context.setupStep == .pose {
+            if matches(phrase, any: ["next pose", "next", "swipe"]) {
+                return .poseGalleryNext
+            }
+            if matches(phrase, any: ["previous pose", "previous", "go back pose"]) {
+                return .poseGalleryPrevious
+            }
+            if matches(phrase, any: ["continue", "start photos", "take photos", "ready", "start"]) {
+                return .continuePoseGallery
+            }
         }
         if matches(phrase, any: ["back", "go back", "previous"]) {
             return .setupBack
@@ -93,6 +106,16 @@ struct VoiceCommandParser: Sendable {
         }
         if let styleId = matchStyle(phrase, context: context) {
             return .selectStyle(id: styleId)
+        }
+        return .none
+    }
+
+    private func parseRoundComplete(_ phrase: String) -> VoiceIntent {
+        if matches(phrase, any: ["more photos", "take more", "another photo", "one more", "another"]) {
+            return .takeMorePhotos
+        }
+        if matches(phrase, any: ["download", "share", "qr", "print", "done", "finish"]) {
+            return .finishSharing
         }
         return .none
     }

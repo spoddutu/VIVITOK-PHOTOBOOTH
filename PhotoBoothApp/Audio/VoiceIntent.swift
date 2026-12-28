@@ -15,6 +15,11 @@ enum VoiceIntent: Equatable, Sendable {
     case autoEnhance
     case undo
     case printCopies(Int)
+    case continuePoseGallery
+    case poseGalleryNext
+    case poseGalleryPrevious
+    case takeMorePhotos
+    case finishSharing
     case finishSession
     case setRating(Int)
     case addTag(String)

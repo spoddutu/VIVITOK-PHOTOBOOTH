@@ -77,6 +77,16 @@
         },
         "additionalProperties": false
       }
+    },
+    "printEnabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "When false, guests see QR/download only (no print UI)."
+    },
+    "maxPrintsPerSession": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Optional cap on physical sheets per guest sessionId; falls back to kiosk admin default."
     }
   },
   "additionalProperties": false

@@ -114,6 +114,10 @@ struct EventManifestLoader: Sendable {
         FileManager.default.fileExists(atPath: BoothContentPaths.layoutFileURL(fileName: entry.layoutFileName).path)
     }
 
+  func availablePoses(manifest: EventManifest) -> [PoseDescriptor] {
+        manifest.poses.filter { poseExists($0) }
+    }
+
     private func poseExists(_ pose: PoseDescriptor) -> Bool {
         FileManager.default.fileExists(atPath: BoothContentPaths.poseImageURL(fileName: pose.imageFileName).path)
     }

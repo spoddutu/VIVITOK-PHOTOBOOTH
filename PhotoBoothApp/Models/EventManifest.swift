@@ -12,10 +12,15 @@ struct EventManifest: Codable, Sendable, Identifiable, Equatable {
     let templates: [TemplateCatalogEntry]
     let defaultTemplateByMode: [String: String]
     let poses: [PoseDescriptor]
+    /// Guest-facing silent AirPrint; when false, share screen is QR/download only.
+    let printEnabled: Bool
+    /// Overrides kiosk default max physical sheets per guest session when set.
+    let maxPrintsPerSession: Int?
 
     enum CodingKeys: String, CodingKey {
         case eventId, displayName, galleryBaseURL, googleReviewURL
         case enabledCaptureModes, templates, defaultTemplateByMode, poses
+        case printEnabled, maxPrintsPerSession
     }
 
     init(
@@ -26,7 +31,9 @@ struct EventManifest: Codable, Sendable, Identifiable, Equatable {
         enabledCaptureModes: [EventTemplate.CaptureMode],
         templates: [TemplateCatalogEntry],
         defaultTemplateByMode: [String: String],
-        poses: [PoseDescriptor] = []
+        poses: [PoseDescriptor] = [],
+        printEnabled: Bool = true,
+        maxPrintsPerSession: Int? = nil
     ) {
         self.eventId = eventId
         self.displayName = displayName
@@ -36,6 +43,8 @@ struct EventManifest: Codable, Sendable, Identifiable, Equatable {
         self.templates = templates
         self.defaultTemplateByMode = defaultTemplateByMode
         self.poses = poses
+        self.printEnabled = printEnabled
+        self.maxPrintsPerSession = maxPrintsPerSession
     }
 
     init(from decoder: Decoder) throws {
@@ -48,6 +57,8 @@ struct EventManifest: Codable, Sendable, Identifiable, Equatable {
         templates = try container.decode([TemplateCatalogEntry].self, forKey: .templates)
         defaultTemplateByMode = try container.decode([String: String].self, forKey: .defaultTemplateByMode)
         poses = try container.decodeIfPresent([PoseDescriptor].self, forKey: .poses) ?? []
+        printEnabled = try container.decodeIfPresent(Bool.self, forKey: .printEnabled) ?? true
+        maxPrintsPerSession = try container.decodeIfPresent(Int.self, forKey: .maxPrintsPerSession)
     }
 
     func templateCatalogEntry(id: String) -> TemplateCatalogEntry? {
@@ -136,7 +147,6 @@ struct PoseDescriptor: Codable, Sendable, Identifiable, Equatable {
 struct SessionSetupContext: Equatable, Sendable {
     var selectedCaptureMode: EventTemplate.CaptureMode?
     var selectedTemplateCatalogId: String?
-    var selectedPoseId: String?
 }
 
 /// Unified choice row for session setup UI and voice.
