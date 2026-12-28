@@ -19,15 +19,25 @@ enum TemplateCompositorError: LocalizedError {
 actor TemplateCompositor {
     private let loader = TemplateLoader()
 
-    func composite(template: EventTemplate, slotImages: [String: UIImage]) async throws -> UIImage {
+    func composite(
+        template: EventTemplate,
+        slotImages: [String: UIImage],
+        templatesDirectory: URL? = nil
+    ) async throws -> UIImage {
         try await Task.detached(priority: .userInitiated) {
-            try Self.render(template: template, slotImages: slotImages, loader: TemplateLoader())
+            try Self.render(
+                template: template,
+                slotImages: slotImages,
+                templatesDirectory: templatesDirectory,
+                loader: TemplateLoader()
+            )
         }.value
     }
 
     nonisolated private static func render(
         template: EventTemplate,
         slotImages: [String: UIImage],
+        templatesDirectory: URL?,
         loader: TemplateLoader
     ) throws -> UIImage {
         let width = CGFloat(template.canvas.widthPx)
@@ -48,7 +58,10 @@ actor TemplateCompositor {
                 drawPhoto(cgPhoto, in: rect, mirror: slot.shouldMirrorCrop, rotation: slot.rotation, context: ctx.cgContext)
             }
 
-            if let overlay = try? loader.overlayImage(named: template.overlay.assetPath),
+            if let overlay = try? loader.overlayImage(
+                named: template.overlay.assetPath,
+                templatesDirectory: templatesDirectory
+            ),
                let cgOverlay = overlay.cgImage {
                 ctx.cgContext.draw(cgOverlay, in: CGRect(x: 0, y: 0, width: width, height: height))
             }

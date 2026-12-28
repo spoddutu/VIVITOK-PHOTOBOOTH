@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vivitok.local/schemas/event-manifest.json",
+  "title": "Photo Booth Event Manifest",
+  "description": "Per-event catalogs and defaults for session setup. Template and pose assets live on device under the content library folders.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "displayName",
+    "galleryBaseURL",
+    "enabledCaptureModes",
+    "templates",
+    "defaultTemplateByMode"
+  ],
+  "properties": {
+    "eventId": { "type": "string" },
+    "displayName": { "type": "string" },
+    "galleryBaseURL": { "type": "string" },
+    "googleReviewURL": { "type": ["string", "null"] },
+    "enabledCaptureModes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "enum": ["single_4x6", "strip_2x6", "grid_4x6"]
+      }
+    },
+    "templates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "layoutFileName", "captureMode", "displayName"],
+        "properties": {
+          "id": { "type": "string" },
+          "layoutFileName": {
+            "type": "string",
+            "description": "JSON file under {contentRoot}/templates/"
+          },
+          "captureMode": {
+            "type": "string",
+            "enum": ["single_4x6", "strip_2x6", "grid_4x6"]
+          },
+          "displayName": { "type": "string" },
+          "voiceAliases": {
+            "type": "array",
+            "items": { "type": "string" },
+            "default": []
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "defaultTemplateByMode": {
+      "type": "object",
+      "description": "Maps capture mode to template catalog id when no templates are listed for that mode",
+      "additionalProperties": { "type": "string" }
+    },
+    "poses": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "required": ["id", "imageFileName", "displayTitle"],
+        "properties": {
+          "id": { "type": "string" },
+          "imageFileName": {
+            "type": "string",
+            "description": "Image under {contentRoot}/poses/"
+          },
+          "displayTitle": { "type": "string" },
+          "ttsHint": { "type": "string" },
+          "voiceAliases": {
+            "type": "array",
+            "items": { "type": "string" },
+            "default": []
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

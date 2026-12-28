@@ -9,6 +9,8 @@ struct VoiceCommandParser: Sendable {
         switch state {
         case .idle:
             return .none
+        case .sessionSetup:
+            return parseSessionSetup(phrase, context: context)
         case .framing:
             return parseFraming(phrase)
         case .capturing:
@@ -20,6 +22,28 @@ struct VoiceCommandParser: Sendable {
         case .feedback:
             return parseFeedback(phrase, context: context)
         }
+    }
+
+    private func parseSessionSetup(_ phrase: String, context: VoiceParseContext) -> VoiceIntent {
+        if matches(phrase, any: ["cancel", "stop", "exit", "never mind", "nevermind"]) {
+            return .cancel
+        }
+        if matches(phrase, any: ["back", "go back", "previous"]) {
+            return .setupBack
+        }
+        if let choiceId = matchSetupChoice(phrase, context: context) {
+            return .selectSetupChoice(choiceId: choiceId)
+        }
+        return .none
+    }
+
+    private func matchSetupChoice(_ phrase: String, context: VoiceParseContext) -> String? {
+        if let exact = context.setupAliases[phrase] { return exact }
+        let sorted = context.setupAliases.keys.sorted { $0.count > $1.count }
+        for key in sorted where phrase.contains(key) {
+            return context.setupAliases[key]
+        }
+        return nil
     }
 
     private func parseFraming(_ phrase: String) -> VoiceIntent {

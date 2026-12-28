@@ -19,6 +19,19 @@ struct EventConfig: Codable, Sendable, Identifiable {
         galleryBaseURL: "https://yourdomain.com/s/",
         googleReviewURL: nil
     )
+
+    static func from(manifest: EventManifest) -> EventConfig {
+        let defaultEntry = manifest.defaultTemplate(for: manifest.enabledCaptureModes.first ?? .grid4x6)
+            ?? manifest.templates.first
+        let bundleName = defaultEntry.map { ($0.layoutFileName as NSString).deletingPathExtension } ?? "sample_template"
+        return EventConfig(
+            eventId: manifest.eventId,
+            displayName: manifest.displayName,
+            templateBundleName: bundleName,
+            galleryBaseURL: manifest.galleryBaseURL,
+            googleReviewURL: manifest.googleReviewURL
+        )
+    }
 }
 
 /// Decoded layout per `docs/template_schema.json`.

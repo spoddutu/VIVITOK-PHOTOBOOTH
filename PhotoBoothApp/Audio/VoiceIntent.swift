@@ -2,6 +2,8 @@ import Foundation
 
 /// Parsed guest voice command mapped to booth actions.
 enum VoiceIntent: Equatable, Sendable {
+    case selectSetupChoice(choiceId: String)
+    case setupBack
     case snap
     case cancel
     case retake(slotNumber: Int)

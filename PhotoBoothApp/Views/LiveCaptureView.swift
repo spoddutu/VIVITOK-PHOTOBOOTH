@@ -19,6 +19,7 @@ struct LiveCaptureView: View {
                     Spacer()
                 }
                 headerBar
+                poseHintBanner
                 Spacer()
                 if case .capturing(let sub) = viewModel.state {
                     captureOverlay(subphase: sub)
@@ -27,6 +28,32 @@ struct LiveCaptureView: View {
                 }
             }
             .padding()
+        }
+    }
+
+    @ViewBuilder
+    private var poseHintBanner: some View {
+        if let pose = viewModel.selectedPoseDescriptor {
+            HStack(spacing: 12) {
+                if let image = viewModel.poseHintImage() {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 56, height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Pose hint")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.8))
+                    Text(pose.displayTitle)
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                }
+                Spacer()
+            }
+            .padding(12)
+            .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }
 

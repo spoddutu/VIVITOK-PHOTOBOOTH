@@ -142,6 +142,11 @@ final class VoiceSessionController {
         refreshDisplayStatus()
     }
 
+    func speakGuestHint(_ text: String) {
+        guard activeSessionId != nil, voiceEnabled, !text.isEmpty else { return }
+        speaker.speak(text)
+    }
+
     // MARK: - Private
 
     private func wireSpeaker() {

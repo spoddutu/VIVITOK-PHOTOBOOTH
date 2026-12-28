@@ -10,8 +10,26 @@ final class VoiceCommandParserTests: XCTestCase {
             "black and white": "ci-noir",
             "vintage": "ci-sepia",
         ],
-        complimentTags: VoiceParseContext.defaultComplimentTags
+        complimentTags: VoiceParseContext.defaultComplimentTags,
+        setupStep: nil,
+        setupChoiceLabels: [],
+        setupAliases: [:]
     )
+
+    private var setupContext: VoiceParseContext {
+        VoiceParseContext(
+            orderedSlotIds: [],
+            styleAliases: [:],
+            complimentTags: VoiceParseContext.defaultComplimentTags,
+            setupStep: .captureMode,
+            setupChoiceLabels: ["Single 4×6 Postcard", "4×6 Multi-Photo Grid"],
+            setupAliases: [
+                "postcard": "mode-single_4x6",
+                "grid": "mode-grid_4x6",
+                "option 1": "mode-single_4x6",
+            ]
+        )
+    }
 
     func testFramingSnapPhrases() {
         for phrase in ["take photo", "Snap please", "ready"] {
@@ -60,6 +78,22 @@ final class VoiceCommandParserTests: XCTestCase {
         XCTAssertEqual(
             parser.parse(text: "print", state: .printShare, context: context),
             .printCopies(1)
+        )
+    }
+
+    func testSessionSetupAliases() {
+        let intent = parser.parse(
+            text: "postcard",
+            state: .sessionSetup(.captureMode),
+            context: setupContext
+        )
+        XCTAssertEqual(intent, .selectSetupChoice(choiceId: "mode-single_4x6"))
+    }
+
+    func testSessionSetupBack() {
+        XCTAssertEqual(
+            parser.parse(text: "go back", state: .sessionSetup(.template), context: setupContext),
+            .setupBack
         )
     }
 

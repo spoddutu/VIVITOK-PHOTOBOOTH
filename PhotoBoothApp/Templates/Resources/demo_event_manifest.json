@@ -1,0 +1,44 @@
+{
+  "eventId": "demo-event",
+  "displayName": "VIVITOK Demo (full setup)",
+  "galleryBaseURL": "https://yourdomain.com/s/",
+  "googleReviewURL": null,
+  "enabledCaptureModes": ["single_4x6", "grid_4x6"],
+  "templates": [
+    {
+      "id": "sample-single",
+      "layoutFileName": "sample_single_4x6.json",
+      "captureMode": "single_4x6",
+      "displayName": "Classic Postcard",
+      "voiceAliases": ["postcard", "single"]
+    },
+    {
+      "id": "sample-grid",
+      "layoutFileName": "sample_template.json",
+      "captureMode": "grid_4x6",
+      "displayName": "4-Photo Grid",
+      "voiceAliases": ["grid", "four photo"]
+    }
+  ],
+  "defaultTemplateByMode": {
+    "single_4x6": "sample-single",
+    "grid_4x6": "sample-grid",
+    "strip_2x6": "sample-grid"
+  },
+  "poses": [
+    {
+      "id": "pose-peace",
+      "imageFileName": "pose_peace.png",
+      "displayTitle": "Peace Sign",
+      "ttsHint": "Try a fun peace sign pose.",
+      "voiceAliases": ["peace", "peace sign"]
+    },
+    {
+      "id": "pose-wink",
+      "imageFileName": "pose_wink.png",
+      "displayTitle": "Cute Wink",
+      "ttsHint": "Give the camera a playful wink.",
+      "voiceAliases": ["wink", "cute wink"]
+    }
+  ]
+}

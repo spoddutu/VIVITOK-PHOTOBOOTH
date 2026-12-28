@@ -26,12 +26,23 @@
 
 ### A. Guest-facing modes & attract screen
 
-- **Attract mode (IDLE):** Full-screen looping video or branded event graphic (birthday, Half Saree, Sweet 16, graduation, etc.) with a large **Tap to Start** control.
-- **Capture modes:**
-  - Single 4×6 postcard shot
-  - Multi-shot strip (2×6 dual strip or 4×6 three–four frame grid)
-  - Boomerang / short GIF loop — *deferred (post–v1)*
-- **Live mirror preview:** Horizontally mirrored front-camera feed with safe-frame guide overlay.
+- **Attract mode (`idle`):** Full-screen looping video or branded event graphic (birthday, Half Saree, Sweet 16, graduation, etc.) with a large **Tap to Start** control. **No** wake-word UI, wake-phrase indicator, or always-on listening on attract — mic stays idle until the guest taps Start.
+- **Session setup (after Tap to Start, before live camera):** Configurable per event via an **event manifest** (see §2.D). Touch and session-scoped voice apply at each step that is shown. Steps auto-skip when the event does not offer a choice (see table below). On Start: create `sessionId`, play session chime, start voice when enabled; **do not** start the camera or Vision until setup completes and the app enters `framing`.
+  1. **Capture mode** — which capture pattern the guest wants.
+  2. **Template** — frame/overlay layout for the chosen mode (filtered from templates preloaded for the event).
+  3. **Pose inspiration** — optional guest-facing pose gallery (image + spoken hint); distinct from Vision **hand-pose** auto-capture triggers in §2.B.
+
+| Step | Show picker when | Auto-proceed when |
+| --- | --- | --- |
+| Capture mode | Event enables **2+** capture modes | **0–1** mode: use the sole enabled mode or event default |
+| Template | **2+** templates listed for the chosen capture mode | **1** template: select silently; **0** listed: use the event’s **default template** for that mode (bundled fallback — must be defined in manifest) |
+| Pose | **2+** poses configured for the event (or for the chosen template, if scoped that way) | **1** pose: apply silently; **0** poses: continue with no pose hint |
+
+- **Capture mode values (v1):**
+  - **Single 4×6** postcard (`single_4x6`)
+  - **Multi-shot strip** — 2×6 dual strip (`strip_2x6`) or 4×6 three–four frame grid (`grid_4x6`)
+  - **Boomerang / short GIF loop** — *deferred (post–v1)*
+- **Live mirror preview:** Horizontally mirrored front-camera feed with safe-frame guide overlay — shown only in `framing` and `capturing` after session setup completes.
 
 ### B. Hands-free auto-capture & vision pipeline
 
@@ -54,8 +65,9 @@
 
 | Stage | Touch | Voice (session-scoped) | Guardrail |
 | --- | --- | --- | --- |
-| Attract / idle | Tap Start (or select template) | Optional wake word only if enabled; mic idle by default | Avoid false triggers from party music |
-| Framing & capture | Tap Snap, switch layout, cancel | “Take photo,” “Snap,” “Ready,” “Cancel” | Pause recognition during countdown/shutter |
+| Attract / `idle` | Tap Start | **None** — mic off | No wake word on attract |
+| Session setup | Mode / template / pose tiles; Back; Cancel | Mode, template, and pose names or “option one/two”; “Back”; “Cancel” | Only options **offered this session** are valid; skipped steps need no phrases |
+| Framing & capture | Tap Snap, cancel | “Take photo,” “Snap,” “Ready,” “Cancel” | Pause recognition during countdown/shutter; layout fixed for session after template pick |
 | Review & retake | Tap frame to retake | “Retake slot 2,” “Looks good,” “Next” | Confirm before discarding a shot |
 | Edit & filters | Sliders, filter pills, Auto Enhance | “Black and white,” “Auto enhance,” “Undo” | Touch primary for fine sliders |
 | Print & QR share | Print, copies, Done | “Print,” “Print one more,” “Finish” | Guard against duplicate print spam |
@@ -65,9 +77,10 @@
 
 ### D. Template engine & image compositing
 
-- **JSON layout schema:** Event configs define canvas size (e.g. 1200×1800 px for 4×6 at 300 DPI), photo slot geometry (`x`, `y`, `width`, `height`, `rotation`), and overlay asset paths — see [template_schema.json](./template_schema.json).
-- **Transparent PNG overlays:** Custom 4×6 and 2×6 overlays composited over cropped guest photos on-device (Core Graphics / Core Image) in **< 200 ms**.
-- **Branding & event profiles:** Multiple event presets stored locally; switch event in one tap.
+- **Event manifest (per event):** Bundled JSON (or admin-selected file) keyed by `eventId`. Defines display name, gallery URL, enabled **capture modes**, **template catalog** (bundle name, `captureMode`, display name, voice aliases), optional **pose catalog** (image asset, title, optional TTS text, voice aliases), and **defaults** when lists are empty or singular. Loader validates that default templates exist for each enabled mode.
+- **Template layout schema:** Each template JSON defines canvas size (e.g. 1200×1800 px for 4×6 at 300 DPI), photo slot geometry (`x`, `y`, `width`, `height`, `rotation`), `captureMode`, and overlay asset paths — see [template_schema.json](./template_schema.json).
+- **Transparent PNG overlays:** Custom 4×6 and 2×6 overlays composited over cropped guest photos on-device (Core Graphics / Core Image) in **< 200 ms**. The active template is chosen during session setup, not at attract.
+- **Branding & event profiles:** Multiple event presets stored locally; operator selects **active event** in admin (guest flow uses that manifest for setup catalogs and defaults).
 
 ### E. Review, retake & on-device editing
 
@@ -101,7 +114,7 @@
 ### I. Hidden host / admin drawer
 
 - **Access:** Hidden gesture (e.g. triple-tap top-left + PIN); guests cannot enter casually.
-- **Controls:** Active event template, test print, toggles (auto-capture, voice, reviews), stillness and review timers, offline upload queue count, ratings summary, Anker mic/speaker status.
+- **Controls:** Active **event** (manifest), preview of enabled modes/templates/poses, test print, toggles (auto-capture, voice, reviews), stillness and review timers, offline upload queue count, ratings summary, Anker mic/speaker status.
 
 ---
 
@@ -110,7 +123,7 @@
 | Category | Requirement |
 | --- | --- |
 | **Latency** | Final capture → composite preview **< 1 s**; filter switch **< 50 ms**; PNG compositing **< 200 ms** |
-| **Thermal / endurance** | Vision **off or low-rate on attract** (`idle`); ~5 fps in `framing` only; **paused** during `capturing` (countdown/shutter), `reviewEdit`, `printShare`, and `feedback` for 4+ hour events |
+| **Thermal / endurance** | Vision **off** on `idle` and **`sessionSetup`**; ~5 fps in `framing` only; **paused** during `capturing` (countdown/shutter), `reviewEdit`, `printShare`, and `feedback` for 4+ hour events |
 | **Fault tolerance** | Fallback to iPad audio if Anker/hub disconnects; manual capture if face detection times out; queue-and-retry for print, upload, review sync |
 | **Kiosk security** | Guided Access / Single App Mode; `UIApplication.shared.isIdleTimerDisabled = true` |
 
@@ -122,7 +135,7 @@
 
 - Boomerang / GIF capture mode
 - Cloud AI styles via external APIs (stub `StyleProvider` only)
-- Always-on wake word on attract screen (optional feature flag only if implemented)
+- Wake word / wake-phrase indicator on attract (`idle`) — session voice begins only after Tap to Start
 
 ---
 
@@ -130,11 +143,13 @@
 
 Guest flow uses `BoothState` — **not** a separate top-level countdown state. Countdown and shutter live under **`capturing`**; Vision and speech recognition pause there.
 
-`idle` → `framing` → `capturing` → (`framing` if more slots) → `reviewEdit` → `printShare` → `feedback` → `idle`
+`idle` → **`sessionSetup`** (0–3 guest screens; auto-skip when unconfigured) → `framing` → `capturing` → (`framing` if more slots) → `reviewEdit` → `printShare` → `feedback` → `idle`
+
+`sessionSetup` resolves capture mode → template → optional pose, then starts the camera and enters `framing`. Cancel from setup or framing returns to `idle` and tears down the session.
 
 Full transition table, per-state Vision/mic policy, and view mapping: [architecture.md §4](./architecture.md#4-booth-state-machine).
 
-**Phase 1** implements this enum and transitions through `reviewEdit` (manual path). `printShare` / `feedback` may use stub views until Phases 3 and 5.
+**Phase 1** implements the enum through `reviewEdit` (manual path). **Session setup** (manifest-driven catalogs + auto-skip) is part of the core guest path and ships with Phase 1 once the event manifest exists; `printShare` / `feedback` may use stub views until Phases 3 and 5.
 
 ---
 
@@ -144,10 +159,10 @@ Run **one phase at a time**; verify on a physical iPad before the next. Module l
 
 | Phase | Goal | Primary deliverables |
 | --- | --- | --- |
-| **1 — Core loop & templates** | Manual capture, per-slot retake, compositing | `BoothStateMachine`, `EventConfig`, `CaptureSession` (`sessionId` at Start), `CameraManager`, `TemplateCompositor` (< 200 ms), `AttractView`, `LiveCaptureView` (Tap to Snap + safe frame), `EditReviewView` |
+| **1 — Core loop & templates** | Manual capture, session setup, per-slot retake, compositing | `BoothStateMachine` (`sessionSetup` + auto-skip), event manifest loader, `CaptureSession` (`sessionId` at Start), `CameraManager` (start after setup), `TemplateCompositor` (< 200 ms), `AttractView`, `SessionSetupViews` (mode/template/pose), `LiveCaptureView` (Tap to Snap + safe frame), `EditReviewView` |
 | **2 — Editor & filters** | On-device edit + style hooks | `StyleProvider` + `StyleDescriptor`, `CoreImageStyleProvider`, `CoreMLStyleProvider`, `CloudStyleProvider` stub, `ImageEditorEngine`, sliders + Auto Enhance + undo, 30–45 s edit timeout |
 | **3 — Vision, kiosk & reviews** | Hands-free capture + operator tools | `VisionCaptureMonitor`, thermal throttling, `ReviewStore` (SQLite), `FeedbackView` (10–15 s auto-reset), `AdminPinView` (triple-tap + PIN) |
-| **4 — Anker audio & voice** | Touch + voice parity after Start | `VoiceSessionController`, `VoiceCommandParser` (per `BoothState`), listening pill, 250–400 ms post-TTS cooldown |
+| **4 — Anker audio & voice** | Touch + voice parity after Start (including setup steps) | `VoiceSessionController`, `VoiceCommandParser` (per `BoothState` / setup step), listening pill on setup + active views, 250–400 ms post-TTS cooldown |
 | **5 — Print & group QR** | Silent print + one QR per session | `SilentPrintManager`, `SessionUploader`, `OfflineQueueStore`, `QRCodeGenerator`, `ShareView`, `web-gallery/` |
 
 Implementation names in code may use the types above; see the naming map in [architecture.md §7](./architecture.md#7-module-responsibilities).
@@ -159,8 +174,10 @@ Implementation names in code may use the types above; see the naming map in [arc
 | Topic | Notes |
 | --- | --- |
 | Gallery backend | Hosting for `/s/{sessionId}`, object access (public vs presigned), CORS |
-| `eventId` provisioning | How events are created and bound to templates on device |
+| Event manifest schema | JSON Schema for `eventId`, enabled capture modes, template catalog, pose catalog, per-mode default template refs, voice aliases |
+| `eventId` provisioning | How events are created, bundled, and set as active on device |
+| Pose scope | Event-wide vs per-template pose lists; whether pose applies per session or per slot in multi-shot layouts |
 | Admin PIN | Storage, lockout, kiosk recovery |
 | Privacy & retention | Guest consent, photo and rating retention policy |
 | Print defaults | Default max copies and duplicate-print debounce values |
-| `template_schema.json` | Draft JSON Schema in place; extend with `eventId`, safe-zone, and print profiles as needed |
+| `template_schema.json` | Layout schema in place; manifest references template bundle names; extend with safe-zone and print profiles as needed |

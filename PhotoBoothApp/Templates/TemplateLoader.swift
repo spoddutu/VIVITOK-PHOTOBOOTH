@@ -8,7 +8,7 @@ enum TemplateLoaderError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingResource(let name):
-            return "Template not found in bundle: \(name)"
+            return "Template not found: \(name)"
         case .decodeFailed(let underlying):
             return "Failed to decode template: \(underlying.localizedDescription)"
         }
@@ -20,6 +20,10 @@ struct TemplateLoader: Sendable {
         guard let url = bundle.url(forResource: name, withExtension: "json") else {
             throw TemplateLoaderError.missingResource(name)
         }
+        return try loadTemplate(from: url)
+    }
+
+    func loadTemplate(from url: URL) throws -> EventTemplate {
         let data = try Data(contentsOf: url)
         do {
             let decoder = JSONDecoder()
@@ -30,6 +34,22 @@ struct TemplateLoader: Sendable {
     }
 
     func overlayImage(named assetPath: String, bundle: Bundle = .main) throws -> UIImage {
+        try overlayImage(named: assetPath, templatesDirectory: nil, bundle: bundle)
+    }
+
+    func overlayImage(
+        named assetPath: String,
+        templatesDirectory: URL?,
+        bundle: Bundle = .main
+    ) throws -> UIImage {
+        if let dir = templatesDirectory {
+            let fileName = (assetPath as NSString).lastPathComponent
+            let diskURL = dir.appendingPathComponent(fileName)
+            if let image = UIImage(contentsOfFile: diskURL.path) {
+                return image
+            }
+        }
+
         let base = (assetPath as NSString).lastPathComponent
         let name = (base as NSString).deletingPathExtension
         let ext = (base as NSString).pathExtension.isEmpty ? "png" : (base as NSString).pathExtension

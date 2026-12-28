@@ -5,6 +5,9 @@ struct VoiceParseContext: Equatable, Sendable {
     var orderedSlotIds: [String]
     var styleAliases: [String: String]
     var complimentTags: [String]
+    var setupStep: SessionSetupStep?
+    var setupChoiceLabels: [String]
+    var setupAliases: [String: String]
 
     static let defaultComplimentTags = [
         "Fun props!",
@@ -12,7 +15,14 @@ struct VoiceParseContext: Equatable, Sendable {
         "Easy to use!",
     ]
 
-    static let empty = VoiceParseContext(orderedSlotIds: [], styleAliases: [:], complimentTags: defaultComplimentTags)
+    static let empty = VoiceParseContext(
+        orderedSlotIds: [],
+        styleAliases: [:],
+        complimentTags: defaultComplimentTags,
+        setupStep: nil,
+        setupChoiceLabels: [],
+        setupAliases: [:]
+    )
 
     static func from(template: EventTemplate?, styles: [StyleDescriptor]) -> VoiceParseContext {
         let slots = template?.orderedSlotIds ?? []
@@ -34,7 +44,10 @@ struct VoiceParseContext: Equatable, Sendable {
         return VoiceParseContext(
             orderedSlotIds: slots,
             styleAliases: aliases,
-            complimentTags: VoiceParseContext.defaultComplimentTags
+            complimentTags: VoiceParseContext.defaultComplimentTags,
+            setupStep: nil,
+            setupChoiceLabels: [],
+            setupAliases: [:]
         )
     }
 

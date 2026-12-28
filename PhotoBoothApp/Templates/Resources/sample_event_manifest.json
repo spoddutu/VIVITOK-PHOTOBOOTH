@@ -1,0 +1,22 @@
+{
+  "eventId": "sample-event",
+  "displayName": "VIVITOK Sample",
+  "galleryBaseURL": "https://yourdomain.com/s/",
+  "googleReviewURL": null,
+  "enabledCaptureModes": ["grid_4x6"],
+  "templates": [
+    {
+      "id": "sample-grid",
+      "layoutFileName": "sample_template.json",
+      "captureMode": "grid_4x6",
+      "displayName": "4-Photo Grid",
+      "voiceAliases": ["four photo", "grid", "four photos"]
+    }
+  ],
+  "defaultTemplateByMode": {
+    "grid_4x6": "sample-grid",
+    "single_4x6": "sample-single",
+    "strip_2x6": "sample-grid"
+  },
+  "poses": []
+}

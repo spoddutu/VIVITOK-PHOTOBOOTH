@@ -15,8 +15,20 @@ enum KioskSettings {
     /// Optional Kodak AirPrint URL (e.g. ipp://...) saved when operators bind a printer in admin.
     static var kodakPrinterURLString = ""
 
+    private static let activeEventIdKey = "kiosk.activeEventId"
+
+    static var activeEventId: String {
+        get {
+            UserDefaults.standard.string(forKey: activeEventIdKey) ?? EventManifest.bundledSampleId
+        }
+        set {
+            UserDefaults.standard.set(newValue, forKey: activeEventIdKey)
+        }
+    }
+
     static func applyAtLaunch() {
         UIApplication.shared.isIdleTimerDisabled = true
         AdminPinStore.ensureDefaultPinInstalled()
+        BoothContentSeeder.seedIfNeeded()
     }
 }

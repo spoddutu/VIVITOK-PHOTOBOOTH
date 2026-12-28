@@ -14,6 +14,9 @@ struct BoothRootView: View {
                         Task { await viewModel.tapStart() }
                     }
 
+                case .sessionSetup(let step):
+                    SessionSetupView(viewModel: viewModel, step: step)
+
                 case .framing, .capturing:
                     LiveCaptureView(viewModel: viewModel)
 

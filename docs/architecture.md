@@ -10,7 +10,7 @@ This document describes how the native iPad app, optional cloud storage, and gal
 | --- | --- |
 | iPadOS 17+, Swift 5.9+, SwiftUI, MVVM + `@Observable` | View models own booth state; views observe via `@Observable` / `@Bindable` |
 | Hardware: USB-C iPad, powered hub, Anker PowerConf S330, Kodak 6×4 AirPrint | Audio routing and silent print are first-class modules |
-| Touch **and** voice at every **active** stage (after Start) | Single command surface: `VoiceCommandParser` + UI actions converge on the same intents |
+| Touch **and** voice at every **active** stage (after Tap to Start, including `sessionSetup`) | Single command surface: `VoiceCommandParser` + UI actions converge on the same intents |
 | Voice lifecycle | Start listening on Start; duck/pause for TTS (+ 250–400 ms), shutter, print; stop on Done / timeout / admin exit |
 | Main actor | UI and lightweight state only — offload CI, Vision, uploads |
 | Cloud AI styles | `StyleProvider` with on-device implementations + **stub** for cloud (v1) |
@@ -44,7 +44,7 @@ flowchart LR
 ```
 
 - **On-device:** capture, vision, edit, composite, print trigger, local queue, QR rendering.
-- **Off-device:** durable photo storage and a static or edge-hosted gallery page (exact hosting TBD — see [requirements §6](./requirements.md#6-open-decisions-document-before-implementation)).
+- **Off-device:** durable photo storage and a static or edge-hosted gallery page (exact hosting TBD — see [requirements §7](./requirements.md#7-open-decisions-document-before-implementation)).
 
 ---
 
@@ -58,17 +58,18 @@ vivitok-photobooth/
 │   ├── Vision/         # Face/hand pose, stillness debounce
 │   ├── Audio/          # AVAudioSession, TTS, SFSpeechRecognizer, ducking
 │   ├── Editor/         # Core Image, Auto Enhance, StyleProvider (+ cloud stub)
-│   ├── Templates/      # JSON loader, PNG overlay compositor
+│   ├── Templates/      # Template JSON loader, event manifest loader, PNG compositor
 │   ├── Printing/       # UIPrinter cache, silent print, retry queue
 │   ├── Sharing/        # session manifest, R2/S3 uploader, QR, offline queue
 │   ├── Reviews/        # Ratings UI persistence, sync
 │   ├── Views/          # SwiftUI screens per booth phase
-│   └── Models/         # EventConfig, BoothState, CaptureSession, SessionReview
+│   └── Models/         # Event manifest, BoothState, CaptureSession, SessionReview
 ├── web-gallery/        # Mobile gallery for /s/{sessionId}
 └── docs/
     ├── requirements.md
     ├── architecture.md
-    └── template_schema.json
+    ├── template_schema.json
+    └── event_manifest_schema.json   # TBD — per-event catalogs & defaults
 ```
 
 ---
@@ -82,7 +83,9 @@ Phases drive which views are shown, whether Vision runs, and whether the mic is 
 ```mermaid
 stateDiagram-v2
   [*] --> Idle
-  Idle --> Framing: Tap Start\n(sessionId, chime, listen)
+  Idle --> SessionSetup: Tap Start\n(sessionId, chime, listen)
+  SessionSetup --> SessionSetup: Auto-skip step\n(single/default choice)
+  SessionSetup --> Framing: Setup complete\n(start camera)
   Framing --> Capturing: Stillness / Snap / voice
   Capturing --> Framing: Multi-slot incomplete
   Capturing --> ReviewEdit: Burst complete
@@ -90,9 +93,11 @@ stateDiagram-v2
   ReviewEdit --> PrintShare: Looks good / Next
   PrintShare --> Feedback: Print / Done
   Feedback --> Idle: Timeout 10-15s / Done
+  SessionSetup --> Idle: Cancel
   Framing --> Idle: Cancel / timeout
   ReviewEdit --> Idle: Session timeout
-  note right of Idle: Vision off/low;\nmic idle (optional wake)
+  note right of Idle: Vision off;\nmic off (no wake)
+  note right of SessionSetup: Vision off;\nmic on if voice enabled
   note right of Framing: Vision ~5fps;\nLISTENING_ACTIVE (phase 4+)
   note right of ReviewEdit: Vision paused
   note right of PrintShare: Vision paused;\nlisten with print guard
@@ -101,12 +106,15 @@ stateDiagram-v2
 
 | State | Vision | Speech recognition | Primary views |
 | --- | --- | --- | --- |
-| `idle` | Off or low-rate optional on attract only | Off (optional wake word) | `AttractView` |
+| `idle` | Off | Off | `AttractView` |
+| `sessionSetup` | Off | Active when voice enabled (Phase 4+) | `SessionSetupView` (mode → template → pose substeps) |
 | `framing` | ~5 fps face (+ optional hand); Phase 3+ | Active after Phase 4 | `LiveCaptureView` |
 | `capturing` | Paused (countdown + shutter) | Paused | `LiveCaptureView` |
 | `reviewEdit` | Paused | Active (touch primary for sliders) | `EditReviewView` |
 | `printShare` | Paused | Active (debounced print commands) | `ShareView` |
 | `feedback` | Paused | Active | `FeedbackView` |
+
+**Session setup (`sessionSetup`):** A single booth state with an internal `SessionSetupStep` (`captureMode` → `template` → `pose`). `BoothViewModel` advances through steps using the active **event manifest** ([requirements.md §2.A](./requirements.md#a-guest-facing-modes--attract-screen)): show a picker only when **2+** choices exist; otherwise resolve the sole item, default template for the mode, or skip poses. Multiple steps may collapse in one main-actor pass so the guest sees zero UI when everything is predetermined. Camera **`startSession()`** runs only when leaving setup for `framing`. Selected `EventTemplate` and optional `PoseDescriptor` are stored on `CaptureSession` (or view model) for the rest of the session.
 
 **Admin:** Any state → `AdminPinView` overlay (PIN); exiting admin tears down listening if a session was abandoned.
 
@@ -119,9 +127,9 @@ stateDiagram-v2
 | **Views** (`Views/`) | SwiftUI; gestures; accessibility; no heavy I/O |
 | **View models** (`@Observable`, co-located or `Models/`) | Map user/voice intents to state transitions; hold `BoothState` |
 | **Services** (feature folders) | Camera, Vision, Audio, Editor, Templates, Printing, Sharing, Reviews — injected protocols for tests |
-| **Models** | `EventConfig`, `CaptureSession`, `SessionReview`, upload manifest types |
+| **Models** | Event manifest types, `CaptureSession`, `SessionReview`, upload manifest types |
 
-**Intent convergence:** Both button actions and `VoiceCommandParser` outcomes call the same methods on the active view model (e.g. `retake(slot:)`, `commitPrint(copies:)`).
+**Intent convergence:** Both button actions and `VoiceCommandParser` outcomes call the same methods on the active view model (e.g. `selectCaptureMode(_:)`, `selectTemplate(id:)`, `selectPose(id:)`, `retake(slot:)`, `commitPrint(copies:)`).
 
 ---
 
@@ -148,6 +156,7 @@ View models `await` service results and assign `@Observable` properties on the m
 | Concept | Primary type(s) in code | Module |
 | --- | --- | --- |
 | State transitions | `BoothStateMachine` / `BoothViewModel` holding `BoothState` | `Models/`, `Views/` |
+| Event catalogs | `EventManifestLoader` | `Templates/` |
 | Camera pipeline | `CameraManager` | `Camera/` |
 | Template composite | `TemplateCompositor` | `Templates/` |
 | Face / stillness | `VisionCaptureMonitor` | `Vision/` |
@@ -167,18 +176,20 @@ View models `await` service results and assign `@Observable` properties on the m
 ### Vision (`Vision/`)
 
 - **`VisionCaptureMonitor`:** face rectangles filtered by safe zone and minimum face height (~10–12% of frame); stillness displacement < ~2–3% frame width for 0.8–1.2 s → readiness; optional hand pose trigger.
-- **Thermal policy:** off or low on `idle` (attract); ~5 fps in `framing` only; **paused** in `capturing`, `reviewEdit`, `printShare`, and `feedback` (matches [requirements.md §3](./requirements.md#3-non-functional-requirements)).
+- **Thermal policy:** off on `idle` and `sessionSetup`; ~5 fps in `framing` only; **paused** in `capturing`, `reviewEdit`, `printShare`, and `feedback` (matches [requirements.md §3](./requirements.md#3-non-functional-requirements)).
 
 ### Audio (`Audio/`)
 
 - **`VoiceSessionController`:** configures `AVAudioSession` (`.playAndRecord`, `.defaultToSpeaker`) for Anker USB; observes route changes for iPad fallback; owns session-scoped start/teardown tied to `CaptureSession.id`.
 - **`SpeechRecognitionCoordinator`:** `idle | listening | paused` with reasons (tts, shutter, print, cooldown); default **300 ms** post-TTS resume within the 250–400 ms window.
 - **`PromptSpeaker`:** `AVSpeechSynthesizer` with ducking hooks.
-- **`VoiceCommandParser`:** maps normalized phrases to intents per `BoothState` (see [requirements.md §2.C](./requirements.md#c-session-scoped-voice--touch-parity-anker-powerconf-s330)).
+- **`VoiceCommandParser`:** maps normalized phrases to intents per `BoothState` and, during `sessionSetup`, per visible catalog entries in `VoiceParseContext` (see [requirements.md §2.C](./requirements.md#c-session-scoped-voice--touch-parity-anker-powerconf-s330)).
 
 ### Templates (`Templates/`)
 
-- **`TemplateCompositor`:** load `EventConfig` from bundle or admin-selected JSON ([template_schema.json](./template_schema.json)); map slots → crop rects; composite guest photos beneath transparent overlay PNG (Core Graphics); export print-resolution bitmap in **< 200 ms**.
+- **`EventManifestLoader`:** decode per-event manifest from bundle or admin path; expose enabled capture modes, template catalog entries, pose catalog, defaults, and voice aliases.
+- **`TemplateLoader`:** load individual layout JSON ([template_schema.json](./template_schema.json)) by bundle name when the guest or resolver picks a template.
+- **`TemplateCompositor`:** map slots → crop rects; composite guest photos beneath transparent overlay PNG (Core Graphics); export print-resolution bitmap in **< 200 ms**.
 
 ### Editor (`Editor/`)
 
@@ -229,11 +240,31 @@ protocol StyleProvider {
 
 | Type | Fields / notes |
 | --- | --- |
-| `EventConfig` | `eventId`, display name, template JSON ref, overlay assets, QR base URL |
-| `CaptureSession` | `sessionId`, `eventId`, startedAt, slot captures `[(slotId, imageURL)]`, composite URL |
-| `BoothState` | Enum: `idle`, `framing`, `capturing`, `reviewEdit`, `printShare`, `feedback` + nested capture index |
+| `EventManifest` | `eventId`, display name, gallery URL, enabled capture modes, `templates[]` (bundle name, `captureMode`, labels, aliases), `poses[]` (asset, title, TTS, aliases), per-mode `defaultTemplateBundleName` |
+| `EventTemplate` | Decoded layout JSON: `templateId`, `captureMode`, canvas, slots, overlay path |
+| `PoseDescriptor` | `id`, display title, bundle image path, optional spoken hint |
+| `CaptureSession` | `sessionId`, `eventId`, chosen `templateId`, optional `poseId`, startedAt, slot captures, composite URL |
+| `BoothState` | Enum: `idle`, `sessionSetup`, `framing`, `capturing`, `reviewEdit`, `printShare`, `feedback`; setup carries `SessionSetupStep`; capturing carries `CaptureSubphase` |
 | `SessionReview` | `sessionId`, `rating`, `tags[]`, `createdAt`, `synced` flag |
 | `UploadManifest` | Ordered list of keys, checksums, states: pending \| uploading \| done \| failed |
+
+Legacy `EventConfig` in code may map 1:1 to a minimal manifest until the manifest loader ships; new work should prefer `EventManifest`.
+
+### Session setup resolution (reference)
+
+```text
+tapStart():
+  create CaptureSession + start voice (if enabled)
+  state = sessionSetup
+  for step in [captureMode, template, pose]:
+    choices = manifest.choices(for: step, prior selections)
+    if choices.count >= 2 → show SessionSetupView(step); wait for intent
+    else if choices.count == 1 → apply choices[0]
+    else if step == template → apply manifest.defaultTemplate(for: captureMode)
+    else if step == pose → no pose
+  await camera.startSession()
+  state = framing
+```
 
 ---
 
@@ -242,13 +273,19 @@ protocol StyleProvider {
 ```mermaid
 sequenceDiagram
   participant G as Guest
-  participant UI as LiveCaptureView
+  participant UI as BoothRootView
   participant VM as BoothViewModel
   participant AU as VoiceSessionController
   participant VP as VoiceCommandParser
   G->>UI: Tap Start
-  UI->>VM: beginSession()
+  UI->>VM: tapStart()
   VM->>AU: startListening(sessionId)
+  opt sessionSetup visible
+    G->>UI: touch or speech picks mode/template/pose
+    UI->>VM: select* / advanceSetup()
+  end
+  VM->>VM: camera.startSession()
+  VM->>UI: framing / LiveCaptureView
   G->>AU: speech
   AU->>VP: partial/final text
   VP->>VM: Intent.snap
@@ -280,7 +317,7 @@ Contract should match keys written by `Sharing/` uploader.
 | --- | --- |
 | Object storage | PUT assets under `events/{eventId}/sessions/{sessionId}/`; credentials via secure config (not in repo) |
 | Gallery URL | `GET https://{host}/s/{sessionId}` |
-| Template files | Local bundle + admin override directory |
+| Event manifest + templates | Manifest JSON per event; layout JSON + overlay PNGs referenced by catalog |
 | AirPrint | Kodak 6×4, 300 DPI composited JPEG/PNG |
 
 ---
@@ -299,10 +336,10 @@ Aligned with [requirements.md §6](./requirements.md#6-build-phases-composer--ag
 
 | Phase | Goal | Deliverables | Key modules |
 | --- | --- | --- | --- |
-| **1** | Manual capture → composite preview | `BoothStateMachine`, `EventConfig`, `CaptureSession` (`sessionId` at Start), `CameraManager`, `TemplateCompositor`, `AttractView`, `LiveCaptureView`, `EditReviewView` (per-slot retake). Stub or minimal `ShareView`/`FeedbackView` until Phases 3/5. | `App`, `Camera`, `Templates`, `Models`, `Views` |
+| **1** | Manual capture → composite preview | `BoothStateMachine` incl. `sessionSetup` + auto-skip, `EventManifestLoader`, `CaptureSession` (`sessionId` at Start), `CameraManager` (after setup), `TemplateCompositor`, `AttractView`, `SessionSetupView`, `LiveCaptureView`, `EditReviewView` (per-slot retake). Stub or minimal `ShareView`/`FeedbackView` until Phases 3/5. | `App`, `Camera`, `Templates`, `Models`, `Views` |
 | **2** | Editor + filters | `StyleProvider`, `CoreImageStyleProvider`, `CoreMLStyleProvider`, `CloudStyleProvider` stub, `ImageEditorEngine`, filter pills, sliders, Auto Enhance, undo, 30–45 s timeout | `Editor` |
 | **3** | Auto-capture + kiosk + reviews | `VisionCaptureMonitor`, thermal policy, `FeedbackView` (10–15 s auto-reset), `ReviewStore` (SQLite), `AdminPinView` | `Vision`, `Reviews`, `Views` |
-| **4** | Session-scoped voice | `VoiceSessionController`, `VoiceCommandParser`, listening pill on active views; touch wins on conflict | `Audio` |
+| **4** | Session-scoped voice | `VoiceSessionController`, `VoiceCommandParser` (setup + capture + edit + share), listening pill on setup and active views; touch wins on conflict | `Audio` |
 | **5** | Print + group QR | `SilentPrintManager`, `OfflineQueueStore`, `SessionUploader`, `QRCodeGenerator`, full `ShareView`, `web-gallery/` | `Printing`, `Sharing`, `web-gallery/` |
 
 **Suggested dependency order:** Templates and Camera before Editor; Vision after manual capture works; Audio/Voice after state machine stable; Sharing/Print last (need composite output).
@@ -311,10 +348,10 @@ Aligned with [requirements.md §6](./requirements.md#6-build-phases-composer--ag
 
 Copy into Agent mode one phase at a time; prompts assume `docs/requirements.md` and this file are present.
 
-1. *Phase 1:* Scaffold SwiftUI shell: `BoothState` state machine through `reviewEdit`, `CaptureSession` with UUID at Start, `CameraManager` (mirrored front camera, lock exposure/WB/focus before capture), `TemplateCompositor` from `template_schema.json`, `AttractView`, `LiveCaptureView` (Tap to Snap, safe frame), `EditReviewView` (tap slot to retake).
+1. *Phase 1:* Scaffold SwiftUI shell: `BoothState` through `reviewEdit` including `sessionSetup` with manifest-driven auto-skip, `CaptureSession` with UUID at Start, `CameraManager` after setup (mirrored front camera, lock exposure/WB/focus before capture), `TemplateCompositor` from `template_schema.json`, `AttractView`, `SessionSetupView` (mode/template/pose), `LiveCaptureView` (Tap to Snap, safe frame), `EditReviewView` (tap slot to retake).
 2. *Phase 2:* Under `Editor/`, implement `StyleProvider`, Core Image + Core ML providers, cloud stub, `ImageEditorEngine`, wire editor UI into `EditReviewView`.
 3. *Phase 3:* `VisionCaptureMonitor`, ~5 fps in `framing` only, pause elsewhere; `FeedbackView` + `ReviewStore`; triple-tap PIN `AdminPinView`.
-4. *Phase 4:* Under `Audio/`, `VoiceSessionController`, session-scoped `SFSpeechRecognizer`, duck during TTS/shutter/print, `VoiceCommandParser` per state, listening pill.
+4. *Phase 4:* Under `Audio/`, `VoiceSessionController`, session-scoped `SFSpeechRecognizer`, duck during TTS/shutter/print, `VoiceCommandParser` per state and setup catalog, listening pill on setup and capture views.
 5. *Phase 5:* `SilentPrintManager`, SQLite offline queue, S3/R2 `SessionUploader`, QR to `/s/{sessionId}`, `web-gallery/` mobile page.
 
 ---

@@ -1,0 +1,23 @@
+{
+  "templateId": "sample-single-4x6",
+  "displayName": "Single 4×6",
+  "captureMode": "single_4x6",
+  "canvas": {
+    "widthPx": 1200,
+    "heightPx": 1800,
+    "dpi": 300
+  },
+  "slots": [
+    {
+      "id": "slot1",
+      "x": 100,
+      "y": 200,
+      "width": 1000,
+      "height": 1300,
+      "mirrorCrop": true
+    }
+  ],
+  "overlay": {
+    "assetPath": "sample_overlay.png"
+  }
+}

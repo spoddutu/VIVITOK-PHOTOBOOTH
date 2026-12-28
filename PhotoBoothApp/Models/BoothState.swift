@@ -3,11 +3,19 @@ import Foundation
 /// Canonical booth flow states. Countdown and shutter live under `capturing`, not as a top-level state.
 enum BoothState: Equatable, Sendable {
     case idle
+    case sessionSetup(SessionSetupStep)
     case framing
     case capturing(CaptureSubphase)
     case reviewEdit
     case printShare
     case feedback
+}
+
+/// Internal steps while `BoothState` is `sessionSetup` (mode → template → pose).
+enum SessionSetupStep: Equatable, Sendable, CaseIterable {
+    case captureMode
+    case template
+    case pose
 }
 
 /// UI phases while `BoothState` is `capturing`.
@@ -29,5 +37,10 @@ extension BoothState {
         default:
             return false
         }
+    }
+
+    var sessionSetupStep: SessionSetupStep? {
+        if case .sessionSetup(let step) = self { return step }
+        return nil
     }
 }

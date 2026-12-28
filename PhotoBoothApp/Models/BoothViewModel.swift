@@ -13,7 +13,11 @@ final class BoothViewModel {
             syncVoiceWithState()
         }
     }
-    private(set) var eventConfig: EventConfig
+    private(set) var activeManifest: EventManifest
+    private(set) var manifestDiagnostics: [String] = []
+    private(set) var setupChoices: [SessionSetupChoice] = []
+    private(set) var selectedPoseDescriptor: PoseDescriptor?
+    private(set) var canSetupGoBack = false
     private(set) var template: EventTemplate?
     private(set) var captureSession: CaptureSession?
     private(set) var currentSlotIndex: Int = 0
@@ -76,6 +80,8 @@ final class BoothViewModel {
     let voiceSession = VoiceSessionController()
     let reviewStore = ReviewStore()
     private let templateLoader = TemplateLoader()
+    private let manifestLoader = EventManifestLoader()
+    private let poseAssetLoader = PoseAssetLoader()
     private let compositor = TemplateCompositor()
     private let editor = ImageEditorEngine()
     private let visionMonitor = VisionCaptureMonitor()
@@ -90,13 +96,24 @@ final class BoothViewModel {
     private var voicePrintTask: Task<Void, Never>?
     private var shareEnqueueTask: Task<Void, Never>?
     private var lastVoicePrintAt: Date?
+    private var setupContext = SessionSetupContext()
+    private var setupStepsShown: [SessionSetupStep] = []
+    private var templateLayoutURL: URL?
+    private var cameraSessionStarted = false
     private static let countdownSeconds = 3
     private static let voicePrintDebounceSeconds: TimeInterval = 2
 
-    init(eventConfig: EventConfig = .sample) {
-        self.eventConfig = eventConfig
+    var eventConfig: EventConfig { EventConfig.from(manifest: activeManifest) }
+    var contentLibraryPath: String { BoothContentPaths.contentRoot.path }
+
+    var availableEventIds: [String] { BoothContentPaths.listEventIds() }
+
+    init(manifest: EventManifest? = nil) {
+        BoothContentSeeder.seedIfNeeded()
+        let loaded = manifest ?? (try? manifestLoader.load(eventId: KioskSettings.activeEventId))
+        self.activeManifest = loaded ?? Self.fallbackManifest()
         self.sessionUploader = SessionUploader(store: offlineQueueStore)
-        loadTemplate()
+        refreshManifestDiagnostics()
         configureVisionMonitor()
         configureVoiceSession()
         configureSessionUploader()
@@ -190,7 +207,37 @@ final class BoothViewModel {
     }
 
     private func voiceParseContext() -> VoiceParseContext {
-        VoiceParseContext.from(template: template, styles: availableStyles)
+        var base = VoiceParseContext.from(template: template, styles: availableStyles)
+        if case .sessionSetup(let step) = state {
+            base.setupStep = step
+            base.setupChoiceLabels = setupChoices.map(\.displayTitle)
+            base.setupAliases = voiceAliasesForSetupChoices(setupChoices)
+        }
+        return base
+    }
+
+    private func voiceAliasesForSetupChoices(_ choices: [SessionSetupChoice]) -> [String: String] {
+        var map: [String: String] = [:]
+        for (index, choice) in choices.enumerated() {
+            let key = choice.id
+            map[VoiceParseContext.normalize(choice.displayTitle)] = key
+            switch choice {
+            case .captureMode(let mode):
+                map[VoiceParseContext.normalize(mode.guestDisplayName)] = key
+                map[VoiceParseContext.normalize(mode.rawValue)] = key
+            case .template(let entry):
+                for alias in entry.voiceAliases {
+                    map[VoiceParseContext.normalize(alias)] = key
+                }
+            case .pose(let pose):
+                for alias in pose.voiceAliases {
+                    map[VoiceParseContext.normalize(alias)] = key
+                }
+            }
+            map[VoiceParseContext.normalize("option \(index + 1)")] = key
+            map[VoiceParseContext.normalize("number \(index + 1)")] = key
+        }
+        return map
     }
 
     private func handleVoiceUtterance(_ text: String) {
@@ -208,6 +255,11 @@ final class BoothViewModel {
         }
 
         switch intent {
+        case .selectSetupChoice(let choiceId):
+            guard let choice = setupChoices.first(where: { $0.id == choiceId }) else { return }
+            selectSetupChoice(choice)
+        case .setupBack:
+            setupBack()
         case .snap:
             tapSnap()
         case .cancel:
@@ -288,7 +340,7 @@ final class BoothViewModel {
 
     private func syncVisionWithState() {
         switch state {
-        case .idle:
+        case .idle, .sessionSetup:
             visionMonitor.setMode(.off)
         case .framing:
             visionMonitor.setMode(.framing)
@@ -302,12 +354,62 @@ final class BoothViewModel {
         beginCaptureSequence()
     }
 
-    func loadTemplate() {
-        do {
-            template = try templateLoader.loadTemplate(named: eventConfig.templateBundleName)
-        } catch {
-            lastErrorMessage = error.localizedDescription
+    func reloadActiveEventFromSettings() {
+        guard state == .idle else { return }
+        if let manifest = try? manifestLoader.load(eventId: KioskSettings.activeEventId) {
+            activeManifest = manifest
+            refreshManifestDiagnostics()
         }
+    }
+
+    func setActiveEvent(id: String) {
+        guard state == .idle else { return }
+        KioskSettings.activeEventId = id
+        reloadActiveEventFromSettings()
+    }
+
+    func refreshManifestDiagnostics() {
+        let validation = manifestLoader.validate(activeManifest)
+        manifestDiagnostics = validation.warnings
+    }
+
+    func manifestPreviewLines() -> [String] {
+        var lines: [String] = []
+        lines.append("Modes: \(activeManifest.enabledCaptureModes.map(\.guestDisplayName).joined(separator: ", "))")
+        for mode in activeManifest.enabledCaptureModes {
+            let count = activeManifest.templates.filter { $0.captureMode == mode }.count
+            lines.append("  \(mode.guestDisplayName): \(count) template(s)")
+        }
+        lines.append("Poses: \(activeManifest.poses.count)")
+        return lines
+    }
+
+    func poseHintImage() -> UIImage? {
+        guard let pose = selectedPoseDescriptor else { return nil }
+        return poseThumbnail(for: pose)
+    }
+
+    func poseThumbnail(for pose: PoseDescriptor) -> UIImage? {
+        try? poseAssetLoader.image(for: pose)
+    }
+
+    private static func fallbackManifest() -> EventManifest {
+        EventManifest(
+            eventId: EventConfig.sample.eventId,
+            displayName: EventConfig.sample.displayName,
+            galleryBaseURL: EventConfig.sample.galleryBaseURL,
+            googleReviewURL: EventConfig.sample.googleReviewURL,
+            enabledCaptureModes: [.grid4x6],
+            templates: [
+                TemplateCatalogEntry(
+                    id: "sample-grid",
+                    layoutFileName: "sample_template.json",
+                    captureMode: .grid4x6,
+                    displayName: "4-Photo Grid"
+                ),
+            ],
+            defaultTemplateByMode: ["grid_4x6": "sample-grid"]
+        )
     }
 
     func clearError() {
@@ -322,18 +424,159 @@ final class BoothViewModel {
     // MARK: - Intents
 
     func tapStart() async {
-        guard state == .idle, let template else { return }
+        guard state == .idle else { return }
+        refreshManifestDiagnostics()
+        let validation = manifestLoader.validate(activeManifest)
+        guard validation.isRunnable else {
+            lastErrorMessage = validation.warnings.first ?? "Event manifest is not ready."
+            return
+        }
         lastErrorMessage = nil
         retakeSlotId = nil
         compositePreview = nil
+        template = nil
+        templateLayoutURL = nil
+        selectedPoseDescriptor = nil
         resetEditorState()
-        captureSession = CaptureSession(eventId: eventConfig.eventId)
+        setupContext = SessionSetupContext()
+        setupStepsShown = []
+        setupChoices = []
+        canSetupGoBack = false
+        cameraSessionStarted = false
+
+        captureSession = CaptureSession(eventId: activeManifest.eventId)
         currentSlotIndex = 0
         voiceFeedbackRating = 0
         voiceFeedbackTags = []
-        await camera.startSession()
+
         if let sessionId = captureSession?.sessionId {
             await voiceSession.startSession(sessionId: sessionId, voiceEnabled: voiceCommandsEnabled)
+        }
+        await advanceSessionSetup(from: .captureMode)
+    }
+
+    func selectSetupChoice(_ choice: SessionSetupChoice) {
+        guard case .sessionSetup = state else { return }
+        applySetupChoice(choice)
+        Task { await advanceSessionSetup(afterUserSelection: true) }
+    }
+
+    func setupBack() {
+        guard case .sessionSetup = state, let previous = setupStepsShown.popLast() else { return }
+        rewindSetupContext(to: previous)
+        canSetupGoBack = !setupStepsShown.isEmpty
+        Task { await presentSetupStep(previous) }
+    }
+
+    private func applySetupChoice(_ choice: SessionSetupChoice) {
+        switch choice {
+        case .captureMode(let mode):
+            setupContext.selectedCaptureMode = mode
+        case .template(let entry):
+            setupContext.selectedTemplateCatalogId = entry.id
+        case .pose(let pose):
+            setupContext.selectedPoseId = pose.id
+            selectedPoseDescriptor = pose
+        }
+    }
+
+    private func rewindSetupContext(to step: SessionSetupStep) {
+        switch step {
+        case .captureMode:
+            setupContext = SessionSetupContext()
+            selectedPoseDescriptor = nil
+        case .template:
+            setupContext.selectedTemplateCatalogId = nil
+            setupContext.selectedPoseId = nil
+            selectedPoseDescriptor = nil
+        case .pose:
+            setupContext.selectedPoseId = nil
+            selectedPoseDescriptor = nil
+        }
+    }
+
+    private func advanceSessionSetup(from step: SessionSetupStep? = nil, afterUserSelection: Bool = false) async {
+        let steps = SessionSetupStep.allCases
+        let startIndex = step.flatMap { steps.firstIndex(of: $0) } ?? 0
+        var index = afterUserSelection ? (setupStepsShown.last.flatMap { steps.firstIndex(of: $0).map { $0 + 1 } } ?? startIndex) : startIndex
+
+        while index < steps.count {
+            let currentStep = steps[index]
+            let choices = manifestLoader.choices(for: currentStep, manifest: activeManifest, context: setupContext)
+
+            if choices.isEmpty {
+                if currentStep == .template {
+                    guard applyDefaultTemplateSelection() else {
+                        lastErrorMessage = "No template available for this mode."
+                        await cancelToIdle()
+                        return
+                    }
+                }
+                index += 1
+                continue
+            }
+
+            if choices.count == 1, let sole = choices.first {
+                applySetupChoice(sole)
+                index += 1
+                continue
+            }
+
+            await presentSetupStep(currentStep, choices: choices)
+            return
+        }
+
+        await completeSessionSetup()
+    }
+
+    private func presentSetupStep(_ step: SessionSetupStep, choices: [SessionSetupChoice]? = nil) async {
+        let resolved = choices ?? manifestLoader.choices(
+            for: step,
+            manifest: activeManifest,
+            context: setupContext
+        )
+        setupChoices = resolved
+        if !setupStepsShown.contains(step) {
+            setupStepsShown.append(step)
+        }
+        canSetupGoBack = setupStepsShown.count > 1
+        state = .sessionSetup(step)
+    }
+
+    @discardableResult
+    private func applyDefaultTemplateSelection() -> Bool {
+        guard let mode = setupContext.selectedCaptureMode,
+              let entry = activeManifest.defaultTemplate(for: mode) else { return false }
+        setupContext.selectedTemplateCatalogId = entry.id
+        return true
+    }
+
+    private func completeSessionSetup() async {
+        guard var session = captureSession,
+              let mode = setupContext.selectedCaptureMode,
+              let entry = manifestLoader.resolveTemplateEntry(manifest: activeManifest, context: setupContext) else {
+            lastErrorMessage = "Could not resolve template for this session."
+            await cancelToIdle()
+            return
+        }
+
+        let layoutURL = BoothContentPaths.layoutFileURL(fileName: entry.layoutFileName)
+        do {
+            let loaded = try templateLoader.loadTemplate(from: layoutURL)
+            template = loaded
+            templateLayoutURL = layoutURL.deletingLastPathComponent()
+            session.recordSetup(captureMode: mode, templateId: entry.id, poseId: setupContext.selectedPoseId)
+            captureSession = session
+        } catch {
+            lastErrorMessage = error.localizedDescription
+            await cancelToIdle()
+            return
+        }
+
+        await camera.startSession()
+        cameraSessionStarted = true
+        if let hint = selectedPoseDescriptor?.ttsHint {
+            voiceSession.speakGuestHint(hint)
         }
         state = .framing
     }
@@ -346,7 +589,9 @@ final class BoothViewModel {
     func cancelToIdle() async {
         cancelCountdown()
         stopReviewTimer()
-        await camera.stopSession()
+        if cameraSessionStarted {
+            await camera.stopSession()
+        }
         resetSession()
         state = .idle
     }
@@ -445,7 +690,9 @@ final class BoothViewModel {
     func finishFeedback() async {
         guard state == .feedback else { return }
         stopFeedbackTimer()
-        await camera.stopSession()
+        if cameraSessionStarted {
+            await camera.stopSession()
+        }
         resetSession()
         state = .idle
     }
@@ -458,7 +705,9 @@ final class BoothViewModel {
         stopFeedbackTimer()
         stopReviewTimer()
         cancelCountdown()
-        await camera.stopSession()
+        if cameraSessionStarted {
+            await camera.stopSession()
+        }
         resetSession()
         state = .idle
     }
@@ -597,7 +846,11 @@ final class BoothViewModel {
         }
 
         do {
-            let image = try await compositor.composite(template: template, slotImages: editedSlots)
+            let image = try await compositor.composite(
+                template: template,
+                slotImages: editedSlots,
+                templatesDirectory: templateLayoutURL ?? BoothContentPaths.templatesURL
+            )
             compositePreview = image
         } catch {
             lastErrorMessage = error.localizedDescription
@@ -699,6 +952,13 @@ final class BoothViewModel {
         visionMonitor.resetFramingSpell()
         captureSession = nil
         compositePreview = nil
+        template = nil
+        templateLayoutURL = nil
+        selectedPoseDescriptor = nil
+        setupContext = SessionSetupContext()
+        setupStepsShown = []
+        setupChoices = []
+        cameraSessionStarted = false
         currentSlotIndex = 0
         retakeSlotId = nil
         resetEditorState()

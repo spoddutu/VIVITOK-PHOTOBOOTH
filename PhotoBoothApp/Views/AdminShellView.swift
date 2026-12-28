@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Minimal operator shell (full drawer controls deferred).
+/// Operator shell: kiosk toggles, active event manifest, and content library path.
 struct AdminShellView: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var viewModel: BoothViewModel
@@ -8,6 +8,40 @@ struct AdminShellView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section("Active event") {
+                    if viewModel.availableEventIds.isEmpty {
+                        Text("No manifests in content library. Check path below.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Picker("Event", selection: activeEventBinding) {
+                            ForEach(viewModel.availableEventIds, id: \.self) { eventId in
+                                Text(eventId).tag(eventId)
+                            }
+                        }
+                        .disabled(viewModel.state != .idle)
+                    }
+                    ForEach(viewModel.manifestPreviewLines(), id: \.self) { line in
+                        Text(line)
+                            .font(.subheadline)
+                    }
+                    if !viewModel.manifestDiagnostics.isEmpty {
+                        ForEach(viewModel.manifestDiagnostics, id: \.self) { warning in
+                            Text(warning)
+                                .font(.footnote)
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                }
+
+                Section("Content library") {
+                    Text(viewModel.contentLibraryPath)
+                        .font(.footnote)
+                        .textSelection(.enabled)
+                    Text("Add templates under templates/, poses under poses/, and manifest.json under events/{eventId}/ via Files, Finder, or Apple Configurator.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
                 Section("Capture") {
                     Toggle("Auto-capture (Vision)", isOn: $viewModel.autoCaptureEnabled)
                     Toggle("Hand-pose trigger", isOn: $viewModel.handPoseTriggerEnabled)
@@ -51,9 +85,17 @@ struct AdminShellView: View {
                 }
             }
             .task {
+                viewModel.reloadActiveEventFromSettings()
                 await viewModel.refreshReviewSummary()
                 await viewModel.refreshPendingUploadCount()
             }
         }
+    }
+
+    private var activeEventBinding: Binding<String> {
+        Binding(
+            get: { KioskSettings.activeEventId },
+            set: { viewModel.setActiveEvent(id: $0) }
+        )
     }
 }

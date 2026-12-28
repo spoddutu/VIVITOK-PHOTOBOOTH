@@ -1,0 +1,120 @@
+import Foundation
+
+enum EventManifestLoaderError: LocalizedError {
+    case missingManifest(String)
+    case decodeFailed(underlying: Error)
+
+    var errorDescription: String? {
+        switch self {
+        case .missingManifest(let eventId):
+            return "Event manifest not found for \(eventId)"
+        case .decodeFailed(let underlying):
+            return "Invalid manifest: \(underlying.localizedDescription)"
+        }
+    }
+}
+
+struct EventManifestValidation: Sendable {
+    var warnings: [String] = []
+    var isRunnable: Bool = true
+}
+
+struct EventManifestLoader: Sendable {
+    func load(eventId: String) throws -> EventManifest {
+        let url = BoothContentPaths.manifestURL(eventId: eventId)
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            throw EventManifestLoaderError.missingManifest(eventId)
+        }
+        return try load(url: url)
+    }
+
+    func load(url: URL) throws -> EventManifest {
+        let data = try Data(contentsOf: url)
+        do {
+            let decoder = JSONDecoder()
+            return try decoder.decode(EventManifest.self, from: data)
+        } catch {
+            throw EventManifestLoaderError.decodeFailed(underlying: error)
+        }
+    }
+
+    func validate(_ manifest: EventManifest) -> EventManifestValidation {
+        var result = EventManifestValidation()
+        let fm = FileManager.default
+
+        for mode in manifest.enabledCaptureModes {
+            let listed = manifest.templates.filter { $0.captureMode == mode }
+            let resolved: TemplateCatalogEntry?
+            if listed.isEmpty {
+                resolved = manifest.defaultTemplate(for: mode)
+                if resolved == nil {
+                    result.warnings.append("No templates and no default for mode \(mode.rawValue).")
+                    result.isRunnable = false
+                }
+            } else if listed.count == 1 {
+                resolved = listed[0]
+            } else {
+                resolved = listed.first
+            }
+            if let entry = resolved {
+                let path = BoothContentPaths.layoutFileURL(fileName: entry.layoutFileName)
+                if !fm.fileExists(atPath: path.path) {
+                    result.warnings.append("Missing layout file \(entry.layoutFileName) for mode \(mode.rawValue).")
+                    result.isRunnable = false
+                }
+            }
+        }
+
+        for pose in manifest.poses {
+            let path = BoothContentPaths.poseImageURL(fileName: pose.imageFileName)
+            if !fm.fileExists(atPath: path.path) {
+                result.warnings.append("Missing pose image \(pose.imageFileName) for pose \(pose.id).")
+            }
+        }
+
+        return result
+    }
+
+    /// Choices for the current setup step (requirements §2.A auto-skip table).
+    func choices(
+        for step: SessionSetupStep,
+        manifest: EventManifest,
+        context: SessionSetupContext
+    ) -> [SessionSetupChoice] {
+        switch step {
+        case .captureMode:
+            return manifest.enabledCaptureModes.map { .captureMode($0) }
+        case .template:
+            guard let mode = context.selectedCaptureMode else { return [] }
+            let listed = manifest.templates.filter { entry in
+                entry.captureMode == mode && layoutExists(entry)
+            }
+            return listed.map { .template($0) }
+        case .pose:
+            let available = manifest.poses.filter { poseExists($0) }
+            return available.map { .pose($0) }
+        }
+    }
+
+    func resolveTemplateEntry(
+        manifest: EventManifest,
+        context: SessionSetupContext
+    ) -> TemplateCatalogEntry? {
+        guard let mode = context.selectedCaptureMode else { return nil }
+        if let id = context.selectedTemplateCatalogId {
+            return manifest.templateCatalogEntry(id: id)
+        }
+        let listed = manifest.templates.filter { $0.captureMode == mode && layoutExists($0) }
+        if listed.count == 1 { return listed[0] }
+        if listed.isEmpty { return manifest.defaultTemplate(for: mode) }
+        return nil
+    }
+
+    private func layoutExists(_ entry: TemplateCatalogEntry) -> Bool {
+        FileManager.default.fileExists(atPath: BoothContentPaths.layoutFileURL(fileName: entry.layoutFileName).path)
+    }
+
+    private func poseExists(_ pose: PoseDescriptor) -> Bool {
+        FileManager.default.fileExists(atPath: BoothContentPaths.poseImageURL(fileName: pose.imageFileName).path)
+    }
+}
