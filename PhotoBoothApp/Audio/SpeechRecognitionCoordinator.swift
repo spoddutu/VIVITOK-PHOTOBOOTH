@@ -24,6 +24,7 @@ final class SpeechRecognitionCoordinator: @unchecked Sendable {
     private var pauseReasons = Set<VoicePauseReason>()
     private var sessionActive = false
     private var authorized = false
+    private var retryStartWorkItem: DispatchWorkItem?
 
     func requestAuthorization() async -> Bool {
         await withCheckedContinuation { continuation in
@@ -71,7 +72,16 @@ final class SpeechRecognitionCoordinator: @unchecked Sendable {
             guard let self else { return }
             self.sessionActive = false
             self.pauseReasons.removeAll()
+            self.cancelRetryStartLocked()
             self.stopEngineLocked()
+        }
+    }
+
+    func restartListening() {
+        audioQueue.async { [weak self] in
+            guard let self else { return }
+            self.stopEngineLocked()
+            self.refreshListening()
         }
     }
 
@@ -97,6 +107,10 @@ final class SpeechRecognitionCoordinator: @unchecked Sendable {
 
         recognitionRequest = SFSpeechAudioBufferRecognitionRequest()
         recognitionRequest?.shouldReportPartialResults = true
+        if #available(iOS 13, *) {
+            recognitionRequest?.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+        }
+        recognitionRequest?.taskHint = .search
 
         if audioEngine.isRunning {
             audioEngine.stop()
@@ -121,8 +135,11 @@ final class SpeechRecognitionCoordinator: @unchecked Sendable {
         guard resolvedFormat.sampleRate > 0, resolvedFormat.channelCount > 0 else {
             onAvailabilityChanged?(false)
             recognitionRequest = nil
+            scheduleRetryStartLocked()
             return
         }
+
+        cancelRetryStartLocked()
 
         inputNode.installTap(onBus: 0, bufferSize: 1024, format: resolvedFormat) { [weak self] buffer, _ in
             self?.recognitionRequest?.append(buffer)
@@ -132,7 +149,9 @@ final class SpeechRecognitionCoordinator: @unchecked Sendable {
         do {
             try audioEngine.start()
         } catch {
+            onAvailabilityChanged?(false)
             stopEngineLocked()
+            scheduleRetryStartLocked()
             return
         }
 
@@ -166,5 +185,22 @@ final class SpeechRecognitionCoordinator: @unchecked Sendable {
             audioEngine.stop()
         }
         audioEngine.inputNode.removeTap(onBus: 0)
+    }
+
+    private func scheduleRetryStartLocked() {
+        guard shouldListen() else { return }
+        cancelRetryStartLocked()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            guard self.shouldListen(), self.recognitionTask == nil else { return }
+            self.startEngineLocked()
+        }
+        retryStartWorkItem = work
+        audioQueue.asyncAfter(deadline: .now() + 0.75, execute: work)
+    }
+
+    private func cancelRetryStartLocked() {
+        retryStartWorkItem?.cancel()
+        retryStartWorkItem = nil
     }
 }

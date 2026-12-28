@@ -106,6 +106,8 @@ final class BoothViewModel {
     private var voicePrintTask: Task<Void, Never>?
     private var shareEnqueueTask: Task<Void, Never>?
     private var lastVoicePrintAt: Date?
+    private var lastVoiceHandledKey: String?
+    private var lastVoiceHandledAt: Date?
     private var setupContext = SessionSetupContext()
     private var setupStepsShown: [SessionSetupStep] = []
     private var templateLayoutURL: URL?
@@ -260,9 +262,8 @@ final class BoothViewModel {
 
     private func configureVoiceSession() {
         voiceSession.onRecognizedText = { [weak self] text, isFinal in
-            guard isFinal else { return }
             Task { @MainActor in
-                self?.handleVoiceUtterance(text)
+                self?.handleVoiceUtterance(text, isFinal: isFinal)
             }
         }
     }
@@ -308,10 +309,22 @@ final class BoothViewModel {
         return map
     }
 
-    private func handleVoiceUtterance(_ text: String) {
+    private func handleVoiceUtterance(_ text: String, isFinal: Bool) {
         guard voiceCommandsEnabled else { return }
-        let intent = voiceSession.parse(text: text, state: state, context: voiceParseContext())
+        let parseContext = voiceParseContext()
+        let intent = voiceSession.parse(text: text, state: state, context: parseContext)
         guard intent != .none else { return }
+        if !isFinal, !voiceIntentAllowedFromPartial(intent, text: text, context: parseContext) { return }
+
+        let phraseKey = VoiceParseContext.normalize(text) + "|" + String(describing: intent)
+        let now = Date()
+        if phraseKey == lastVoiceHandledKey,
+           let last = lastVoiceHandledAt,
+           now.timeIntervalSince(last) < 1.2 {
+            return
+        }
+        lastVoiceHandledKey = phraseKey
+        lastVoiceHandledAt = now
 
         if state == .reviewEdit, isEditorSliderDragging {
             switch intent {
@@ -384,6 +397,18 @@ final class BoothViewModel {
             voiceFeedbackTags.insert(tag)
         case .none:
             break
+        }
+    }
+
+    private func voiceIntentAllowedFromPartial(_ intent: VoiceIntent, text: String, context: VoiceParseContext) -> Bool {
+        switch intent {
+        case .selectSetupChoice:
+            let phrase = VoiceParseContext.normalize(text)
+            return context.setupAliases[phrase] != nil
+        case .selectStyle, .setRating, .addTag, .retake, .none:
+            return false
+        default:
+            return true
         }
     }
 
@@ -561,10 +586,12 @@ final class BoothViewModel {
     }
 
     func setupBack() {
-        guard case .sessionSetup = state, let previous = setupStepsShown.popLast() else { return }
-        rewindSetupContext(to: previous)
-        canSetupGoBack = !setupStepsShown.isEmpty
-        Task { await presentSetupStep(previous) }
+        guard case .sessionSetup = state, setupStepsShown.count > 1 else { return }
+        _ = setupStepsShown.popLast()
+        guard let target = setupStepsShown.last else { return }
+        rewindSetupContext(to: target)
+        canSetupGoBack = setupStepsShown.count > 1
+        Task { await presentSetupStep(target) }
     }
 
     private func applySetupChoice(_ choice: SessionSetupChoice) {
@@ -668,6 +695,7 @@ final class BoothViewModel {
         }
         canSetupGoBack = setupStepsShown.count > 1
         state = .sessionSetup(step)
+        await voiceSession.ensureListeningReady()
     }
 
     @discardableResult
@@ -708,6 +736,7 @@ final class BoothViewModel {
         }
         cameraSessionStarted = true
         state = .framing
+        await voiceSession.ensureListeningReady()
     }
 
     func tapSnap() {

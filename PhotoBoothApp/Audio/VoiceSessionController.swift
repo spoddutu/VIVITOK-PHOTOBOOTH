@@ -21,6 +21,7 @@ final class VoiceSessionController {
     private var routeObserver: NSObjectProtocol?
 
     private var pauseReasons = Set<VoicePauseReason>()
+    private var speechEngineAvailable = false
     private var boothState: BoothState = .idle
     private var voiceEnabled = true
 
@@ -33,9 +34,9 @@ final class VoiceSessionController {
             forName: AVAudioSession.routeChangeNotification,
             object: AVAudioSession.sharedInstance(),
             queue: .main
-        ) { _ in
+        ) { [weak self] _ in
             Task { @MainActor in
-                try? await AudioSessionConfigurator.preferExternalUSBInput()
+                await self?.ensureListeningReady()
             }
         }
     }
@@ -85,6 +86,7 @@ final class VoiceSessionController {
 
         speaker.playSessionChime()
         speechCoordinator.setSessionActive(true)
+        speechCoordinator.restartListening()
         refreshDisplayStatus()
     }
 
@@ -147,6 +149,20 @@ final class VoiceSessionController {
         speaker.speak(text)
     }
 
+    /// Re-apply voice audio session and restart recognition (after camera start or setup step changes).
+    func ensureListeningReady() async {
+        guard activeSessionId != nil, voiceEnabled else { return }
+        do {
+            try await AudioSessionConfigurator.configureForVoice()
+        } catch {
+            speechEngineAvailable = false
+            refreshDisplayStatus()
+            return
+        }
+        speechCoordinator.restartListening()
+        refreshDisplayStatus()
+    }
+
     // MARK: - Private
 
     private func wireSpeaker() {
@@ -165,8 +181,11 @@ final class VoiceSessionController {
                 self?.onRecognizedText?(text, isFinal)
             }
         }
-        speechCoordinator.onAvailabilityChanged = { [weak self] _ in
-            Task { @MainActor in self?.refreshDisplayStatus() }
+        speechCoordinator.onAvailabilityChanged = { [weak self] available in
+            Task { @MainActor in
+                self?.speechEngineAvailable = available
+                self?.refreshDisplayStatus()
+            }
         }
     }
 
@@ -200,7 +219,7 @@ final class VoiceSessionController {
             displayStatus = .off
             return
         }
-        if pauseReasons.isEmpty {
+        if pauseReasons.isEmpty, speechEngineAvailable {
             displayStatus = .listening
         } else {
             displayStatus = .paused

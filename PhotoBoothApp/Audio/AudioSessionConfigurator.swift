@@ -26,7 +26,7 @@ enum AudioSessionConfigurator {
         try session.setCategory(
             .playAndRecord,
             mode: .voiceChat,
-            options: [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP]
+            options: [.defaultToSpeaker, .allowBluetooth]
         )
         try session.setPreferredSampleRate(44_100)
         try session.setPreferredIOBufferDuration(0.01)
