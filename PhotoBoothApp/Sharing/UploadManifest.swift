@@ -1,0 +1,65 @@
+import Foundation
+
+enum UploadItemState: String, Codable, Sendable {
+    case pending
+    case uploading
+    case done
+    case failed
+}
+
+struct SessionUploadManifest: Codable, Sendable {
+    let sessionId: UUID
+    let eventId: String
+    let createdAt: Date
+    var compositeAssetId: String
+    var slotAssetIds: [String: String]
+    var objectKeyPrefix: String
+}
+
+struct PendingUploadRow: Sendable, Identifiable {
+    var id: Int64
+    var sessionId: UUID
+    var eventId: String
+    var assetId: String
+    var objectKey: String
+    var localFilePath: String
+    var state: UploadItemState
+    var attempts: Int
+    var lastError: String?
+}
+
+struct GalleryManifest: Codable, Sendable {
+    let sessionId: String
+    let eventId: String
+    let compositeURL: String
+    let slots: [Slot]
+    let updatedAt: String
+
+    struct Slot: Codable, Sendable {
+        let slotId: String
+        let url: String
+    }
+}
+
+enum SessionSharePaths {
+    static func objectKeyPrefix(eventId: String, sessionId: UUID) -> String {
+        "events/\(eventId)/sessions/\(sessionId.uuidString)"
+    }
+
+    static func objectKey(eventId: String, sessionId: UUID, assetId: String) -> String {
+        "\(objectKeyPrefix(eventId: eventId, sessionId: sessionId))/\(assetId).jpg"
+    }
+
+    /// Flat index for web gallery `/s/:sessionId` when CDN maps this path publicly.
+    static func galleryIndexKey(sessionId: UUID) -> String {
+        "sessions/\(sessionId.uuidString)/manifest.json"
+    }
+
+    static func galleryURL(base: String, sessionId: UUID) -> String {
+        let trimmed = base.hasSuffix("/") ? String(base.dropLast()) : base
+        if trimmed.hasSuffix("/s") {
+            return "\(trimmed)/\(sessionId.uuidString)"
+        }
+        return "\(trimmed)/\(sessionId.uuidString)"
+    }
+}

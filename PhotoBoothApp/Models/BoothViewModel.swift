@@ -30,6 +30,13 @@ final class BoothViewModel {
     private(set) var isRebuildingComposite = false
     private(set) var reviewSummary = ReviewSummary(reviewCount: 0, averageRating: 0, tagCounts: [:])
 
+    // MARK: - Print & share (Phase 5)
+
+    var printCopies = 1
+    private(set) var shareStatusMessage: String?
+    private(set) var pendingUploadCount = 0
+    let silentPrintManager = SilentPrintManager()
+
     var autoCaptureEnabled = KioskSettings.autoCaptureEnabled {
         didSet {
             KioskSettings.autoCaptureEnabled = autoCaptureEnabled
@@ -72,6 +79,8 @@ final class BoothViewModel {
     private let compositor = TemplateCompositor()
     private let editor = ImageEditorEngine()
     private let visionMonitor = VisionCaptureMonitor()
+    private let offlineQueueStore = OfflineQueueStore()
+    private let sessionUploader: SessionUploader
 
     private var editorUndoStack: [EditorSnapshot] = []
     private var countdownTask: Task<Void, Never>?
@@ -79,18 +88,92 @@ final class BoothViewModel {
     private var feedbackTimerTask: Task<Void, Never>?
     private var compositeRebuildTask: Task<Void, Never>?
     private var voicePrintTask: Task<Void, Never>?
+    private var shareEnqueueTask: Task<Void, Never>?
     private var lastVoicePrintAt: Date?
     private static let countdownSeconds = 3
     private static let voicePrintDebounceSeconds: TimeInterval = 2
 
     init(eventConfig: EventConfig = .sample) {
         self.eventConfig = eventConfig
+        self.sessionUploader = SessionUploader(store: offlineQueueStore)
         loadTemplate()
         configureVisionMonitor()
         configureVoiceSession()
+        configureSessionUploader()
         syncVisionWithState()
         syncVoiceWithState()
         Task { await loadEditorStyles() }
+        if let url = URL(string: KioskSettings.kodakPrinterURLString),
+           !KioskSettings.kodakPrinterURLString.isEmpty {
+            silentPrintManager.discoverPrinter(at: url)
+        }
+    }
+
+    private func configureSessionUploader() {
+        Task { [weak self] in
+            guard let self else { return }
+            await self.sessionUploader.setPendingCountHandler { count in
+                Task { @MainActor in
+                    self.pendingUploadCount = count
+                }
+            }
+            await self.sessionUploader.start()
+            let count = await self.offlineQueueStore.pendingCount()
+            await MainActor.run { self.pendingUploadCount = count }
+        }
+    }
+
+    var galleryURLForSession: String? {
+        guard let sessionId = captureSession?.sessionId else { return nil }
+        return SessionSharePaths.galleryURL(base: eventConfig.galleryBaseURL, sessionId: sessionId)
+    }
+
+    func requestPrint() {
+        guard state == .printShare else { return }
+        let copies = printCopies
+        voicePrintTask?.cancel()
+        voicePrintTask = Task { [weak self] in
+            await self?.performPrint(copies: copies)
+        }
+    }
+
+    func adminTestPrint() {
+        Task { [weak self] in
+            guard let self else { return }
+            let image = self.compositePreview ?? Self.placeholderTestPrintImage()
+            await self.silentPrintManager.adminTestPrint(image: image)
+        }
+    }
+
+    func bindPrinterURLString(_ urlString: String) {
+        KioskSettings.kodakPrinterURLString = urlString
+        guard let url = URL(string: urlString), !urlString.isEmpty else { return }
+        silentPrintManager.discoverPrinter(at: url)
+    }
+
+    func refreshPendingUploadCount() async {
+        pendingUploadCount = await offlineQueueStore.pendingCount()
+    }
+
+    private func performPrint(copies: Int) async {
+        guard let composite = compositePreview else { return }
+        voiceSession.pauseForPrint()
+        await silentPrintManager.print(image: composite, copies: copies)
+        await silentPrintManager.processRetryQueue()
+        voiceSession.resumeAfterPrint()
+    }
+
+    private static func placeholderTestPrintImage() -> UIImage {
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 400, height: 600))
+        return renderer.image { ctx in
+            UIColor.systemIndigo.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 400, height: 600))
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.boldSystemFont(ofSize: 28),
+                .foregroundColor: UIColor.white,
+            ]
+            "Test Print".draw(at: CGPoint(x: 90, y: 280), withAttributes: attrs)
+        }
     }
 
     private func configureVoiceSession() {
@@ -168,13 +251,7 @@ final class BoothViewModel {
         lastVoicePrintAt = now
         voicePrintTask?.cancel()
         voicePrintTask = Task { [weak self] in
-            guard let self else { return }
-            self.voiceSession.pauseForPrint()
-            // Phase 5 hooks silent AirPrint here.
-            try? await Task.sleep(for: .milliseconds(600))
-            guard !Task.isCancelled else { return }
-            self.voiceSession.resumeAfterPrint()
-            _ = copies
+            await self?.performPrint(copies: copies)
         }
     }
 
@@ -292,6 +369,57 @@ final class BoothViewModel {
         stopReviewTimer()
         retakeSlotId = nil
         state = .printShare
+        beginSessionShare()
+    }
+
+    private func beginSessionShare() {
+        shareEnqueueTask?.cancel()
+        shareStatusMessage = "Preparing photos for sharing…"
+        shareEnqueueTask = Task { [weak self] in
+            await self?.exportAndEnqueueSession()
+        }
+    }
+
+    private func exportAndEnqueueSession() async {
+        guard let session = captureSession, let template, let composite = compositePreview else { return }
+
+        var editedSlots: [String: UIImage] = [:]
+        for slotId in template.orderedSlotIds {
+            guard let raw = session.image(forSlot: slotId) else { continue }
+            do {
+                let edited = try await editor.renderEditedSlot(
+                    image: raw,
+                    adjustments: editorSnapshot.adjustments,
+                    styleId: editorSnapshot.styleId,
+                    applyAutoEnhance: editorSnapshot.autoEnhanceEnabled
+                )
+                editedSlots[slotId] = edited
+            } catch {
+                editedSlots[slotId] = raw
+            }
+        }
+
+        let config = ObjectStorageConfig.loadFromBundle()
+        do {
+            try await SessionShareCoordinator.prepareAndEnqueue(
+                eventId: session.eventId,
+                sessionId: session.sessionId,
+                template: template,
+                slotImages: editedSlots,
+                composite: composite,
+                store: offlineQueueStore,
+                config: config
+            )
+            await sessionUploader.requestDrain()
+            if config.isConfigured {
+                shareStatusMessage = "Upload queued. Photos will sync when online."
+            } else {
+                shareStatusMessage = "Saved offline. Configure storage keys in Info.plist to enable upload."
+            }
+            pendingUploadCount = await offlineQueueStore.pendingCount()
+        } catch {
+            shareStatusMessage = error.localizedDescription
+        }
     }
 
     func donePrintShare() {
@@ -566,6 +694,7 @@ final class BoothViewModel {
         stopFeedbackTimer()
         compositeRebuildTask?.cancel()
         voicePrintTask?.cancel()
+        shareEnqueueTask?.cancel()
         voiceSession.teardown()
         visionMonitor.resetFramingSpell()
         captureSession = nil

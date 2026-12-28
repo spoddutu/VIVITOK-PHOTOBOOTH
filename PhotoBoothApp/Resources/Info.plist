@@ -47,5 +47,17 @@
 	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>PhotoBoothObjectStorageEndpoint</key>
+	<string></string>
+	<key>PhotoBoothObjectStorageBucket</key>
+	<string></string>
+	<key>PhotoBoothObjectStorageAccessKeyID</key>
+	<string></string>
+	<key>PhotoBoothObjectStorageSecretAccessKey</key>
+	<string></string>
+	<key>PhotoBoothObjectStorageRegion</key>
+	<string>auto</string>
+	<key>PhotoBoothPublicAssetBaseURL</key>
+	<string></string>
 </dict>
 </plist>

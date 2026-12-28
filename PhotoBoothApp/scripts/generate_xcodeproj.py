@@ -39,6 +39,13 @@ SOURCES = [
     "Editor/CloudStyleProvider.swift",
     "Editor/ImageEditorEngine.swift",
     "Editor/StyleCatalog.swift",
+    "Printing/SilentPrintManager.swift",
+    "Sharing/UploadManifest.swift",
+    "Sharing/ObjectStorageConfig.swift",
+    "Sharing/S3CompatibleUploader.swift",
+    "Sharing/OfflineQueueStore.swift",
+    "Sharing/SessionUploader.swift",
+    "Sharing/SessionShareCoordinator.swift",
     "Views/AttractView.swift",
     "Views/LiveCaptureView.swift",
     "Views/EditReviewView.swift",
@@ -117,6 +124,8 @@ def main() -> None:
         "Reviews": [s for s in SOURCES if s.startswith("Reviews/")],
         "Templates": [s for s in SOURCES if s.startswith("Templates/")],
         "Editor": [s for s in SOURCES if s.startswith("Editor/")],
+        "Printing": [s for s in SOURCES if s.startswith("Printing/")],
+        "Sharing": [s for s in SOURCES if s.startswith("Sharing/")],
         "Views": [s for s in SOURCES if s.startswith("Views/")],
         "Resources": [r for r in RESOURCES if r.startswith("Resources/")],
         "TemplateResources": [r for r in RESOURCES if r.startswith("Templates/Resources")],
@@ -180,7 +189,7 @@ def main() -> None:
     for gname, paths in groups.items():
         if gname == "TemplateResources":
             lines.append(group_block(group_ids[gname], "Resources", paths, path="Resources"))
-        elif gname in ("App", "Models", "Camera", "Vision", "Audio", "Reviews", "Editor", "Views"):
+        elif gname in ("App", "Models", "Camera", "Vision", "Audio", "Reviews", "Editor", "Printing", "Sharing", "Views"):
             lines.append(group_block(group_ids[gname], gname, paths, path=gname))
         elif gname == "Templates":
             tpl_swift = paths
@@ -197,7 +206,7 @@ def main() -> None:
     lines.append(f"\t\t{main_group} = {{")
     lines.append("\t\t\tisa = PBXGroup;")
     lines.append("\t\t\tchildren = (")
-    for g in ["App", "Models", "Camera", "Vision", "Audio", "Reviews", "Templates", "Editor", "Views", "Resources", "Products"]:
+    for g in ["App", "Models", "Camera", "Vision", "Audio", "Reviews", "Templates", "Editor", "Printing", "Sharing", "Views", "Resources", "Products"]:
         if g == "Products":
             lines.append(f"\t\t\t\t{products} /* Products */,")
         else:

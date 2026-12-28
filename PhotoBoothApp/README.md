@@ -1,6 +1,6 @@
 # VIVITOK Photo Booth
 
-Native SwiftUI iPad kiosk: capture, Vision auto-capture, editor/filters, session-scoped voice, reviews — print/QR in Phase 5.
+Native SwiftUI iPad kiosk: capture, Vision auto-capture, editor/filters, session-scoped voice, reviews, silent AirPrint, and group QR sharing.
 
 ## Open in Xcode
 
@@ -21,7 +21,7 @@ python3 scripts/generate_xcodeproj.py
 3. At attract, tap **Tap to Start** — a new `sessionId` (UUID) is created for the guest session.
 4. **Live capture:** mirrored preview, safe-frame guide, **Tap to Snap**; 3-second countdown lives under `capturing` (not a top-level state). Exposure, focus, and white balance lock before each still.
 5. Capture all four slots (sample 4-up template), then **Edit review:** tap a slot region to retake only that photo.
-6. **Looks Good** → stub **Share** → **Done** → **Feedback** → **Finish** returns to attract.
+6. **Looks Good** → **Print & Share** (silent AirPrint, session QR, background upload queue) → **Done** → **Feedback** → **Finish** returns to attract.
 
 ## Kiosk
 
@@ -39,6 +39,9 @@ After **Tap to Start**, the app plays a short chime and listens for on-device co
 
 Run parser unit tests: **⌘U** (scheme includes `PhotoBoothAppTests`).
 
-## Remaining (Phase 5+)
+## Print & sharing (Phase 5)
 
-Silent AirPrint, group QR upload, and `web-gallery/` — see `docs/requirements.md` §6.
+- **Share** exports edited slot JPEGs + composite, enqueues SQLite-backed uploads, and shows one QR to `EventConfig.galleryBaseURL` + `sessionId`.
+- Configure R2/S3 via empty `PhotoBoothObjectStorage*` keys in `Resources/Info.plist` (never commit secrets). Optional `PHOTOBOOTH_SIMULATE_UPLOADS=1` for simulator drain tests.
+- **Admin:** printer URL (`ipp://…`), test print, pending upload count.
+- Static gallery scaffold: `../web-gallery/` (`/s/:sessionId` via `_redirects`).

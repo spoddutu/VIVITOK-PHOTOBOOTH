@@ -24,6 +24,20 @@ struct AdminShellView: View {
                     }
                 }
 
+                Section("Print & uploads") {
+                    TextField("Kodak printer URL (ipp://…)", text: Binding(
+                        get: { KioskSettings.kodakPrinterURLString },
+                        set: { viewModel.bindPrinterURLString($0) }
+                    ))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    LabeledContent("Pending uploads", value: "\(viewModel.pendingUploadCount)")
+                    LabeledContent("Print retries", value: "\(viewModel.silentPrintManager.pendingRetryCount)")
+                    Button("Test print") {
+                        viewModel.adminTestPrint()
+                    }
+                }
+
                 Section {
                     Text("Default PIN is \(KioskSettings.defaultAdminPIN) until changed. Use Guided Access for kiosk lock.")
                         .font(.footnote)
@@ -38,6 +52,7 @@ struct AdminShellView: View {
             }
             .task {
                 await viewModel.refreshReviewSummary()
+                await viewModel.refreshPendingUploadCount()
             }
         }
     }

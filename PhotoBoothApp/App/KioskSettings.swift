@@ -10,6 +10,10 @@ enum KioskSettings {
     static var autoCaptureEnabled = true
     static var handPoseTriggerEnabled = false
     static var voiceCommandsEnabled = true
+    static var maxPrintCopies = 3
+    static let printDebounceSeconds: TimeInterval = 2
+    /// Optional Kodak AirPrint URL (e.g. ipp://...) saved when operators bind a printer in admin.
+    static var kodakPrinterURLString = ""
 
     static func applyAtLaunch() {
         UIApplication.shared.isIdleTimerDisabled = true

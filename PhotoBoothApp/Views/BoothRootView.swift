@@ -22,8 +22,14 @@ struct BoothRootView: View {
 
                 case .printShare:
                     ShareView(
-                        sessionId: viewModel.captureSession?.sessionId ?? UUID(),
-                        voiceStatus: viewModel.voiceSession.displayStatus
+                        compositePreview: viewModel.compositePreview,
+                        galleryURL: viewModel.galleryURLForSession ?? viewModel.eventConfig.galleryBaseURL,
+                        shareStatus: viewModel.shareStatusMessage,
+                        printStatus: viewModel.silentPrintManager.lastErrorMessage,
+                        isPrinting: viewModel.silentPrintManager.isPrinting,
+                        copies: $viewModel.printCopies,
+                        voiceStatus: viewModel.voiceSession.displayStatus,
+                        onPrint: { viewModel.requestPrint() }
                     ) {
                         viewModel.donePrintShare()
                     }
