@@ -6,7 +6,7 @@ struct BoothRootView: View {
     @State private var showAdminShell = false
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
+        ZStack {
             Group {
                 switch viewModel.state {
                 case .idle:
@@ -54,14 +54,15 @@ struct BoothRootView: View {
                 }
             }
             .animation(.easeInOut(duration: 0.25), value: viewModel.stateDescription)
-
-            Color.clear
-                .frame(width: 120, height: 120)
-                .contentShape(Rectangle())
-                .accessibilityHidden(true)
-                .onTapGesture(count: 3) {
-                    showAdminPin = true
-                }
+            .overlay(alignment: .bottomTrailing) {
+                Color.clear
+                    .frame(width: 120, height: 120)
+                    .contentShape(Rectangle())
+                    .accessibilityHidden(true)
+                    .onTapGesture(count: 3) {
+                        showAdminPin = true
+                    }
+            }
         }
         .alert(
             "Something went wrong",
