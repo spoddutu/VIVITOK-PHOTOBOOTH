@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vivitok.local/schemas/event-template.json",
+  "title": "Photo Booth Event Template",
+  "description": "Layout definition for on-device compositing. See docs/requirements.md §D.",
+  "type": "object",
+  "required": ["templateId", "displayName", "canvas", "slots", "overlay"],
+  "properties": {
+    "templateId": { "type": "string" },
+    "displayName": { "type": "string" },
+    "captureMode": {
+      "type": "string",
+      "enum": ["single_4x6", "strip_2x6", "grid_4x6"]
+    },
+    "canvas": {
+      "type": "object",
+      "required": ["widthPx", "heightPx", "dpi"],
+      "properties": {
+        "widthPx": { "type": "integer", "minimum": 1, "examples": [1200] },
+        "heightPx": { "type": "integer", "minimum": 1, "examples": [1800] },
+        "dpi": { "type": "integer", "minimum": 72, "examples": [300] }
+      },
+      "additionalProperties": false
+    },
+    "slots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "x", "y", "width", "height"],
+        "properties": {
+          "id": { "type": "string" },
+          "x": { "type": "number" },
+          "y": { "type": "number" },
+          "width": { "type": "number", "minimum": 0 },
+          "height": { "type": "number", "minimum": 0 },
+          "rotationDegrees": { "type": "number", "default": 0 },
+          "mirrorCrop": { "type": "boolean", "default": true }
+        },
+        "additionalProperties": false
+      }
+    },
+    "overlay": {
+      "type": "object",
+      "required": ["assetPath"],
+      "properties": {
+        "assetPath": {
+          "type": "string",
+          "description": "Bundle-relative or on-disk path to transparent PNG"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,60 @@
+import Foundation
+
+/// Event profile referencing a compositing template and overlay assets.
+struct EventConfig: Codable, Sendable, Identifiable {
+    var id: String { eventId }
+
+    let eventId: String
+    let displayName: String
+    /// Bundle name of the template JSON (without extension).
+    let templateBundleName: String
+    let galleryBaseURL: String
+
+    static let sample = EventConfig(
+        eventId: "sample-event",
+        displayName: "VIVITOK Sample",
+        templateBundleName: "sample_template",
+        galleryBaseURL: "https://yourdomain.com/s/"
+    )
+}
+
+/// Decoded layout per `docs/template_schema.json`.
+struct EventTemplate: Codable, Sendable {
+    let templateId: String
+    let displayName: String
+    let captureMode: CaptureMode?
+    let canvas: Canvas
+    let slots: [PhotoSlot]
+    let overlay: OverlayRef
+
+    enum CaptureMode: String, Codable, Sendable {
+        case single4x6 = "single_4x6"
+        case strip2x6 = "strip_2x6"
+        case grid4x6 = "grid_4x6"
+    }
+
+    struct Canvas: Codable, Sendable {
+        let widthPx: Int
+        let heightPx: Int
+        let dpi: Int
+    }
+
+    struct PhotoSlot: Codable, Sendable, Identifiable {
+        let id: String
+        let x: Double
+        let y: Double
+        let width: Double
+        let height: Double
+        let rotationDegrees: Double?
+        let mirrorCrop: Bool?
+
+        var rotation: Double { rotationDegrees ?? 0 }
+        var shouldMirrorCrop: Bool { mirrorCrop ?? true }
+    }
+
+    struct OverlayRef: Codable, Sendable {
+        let assetPath: String
+    }
+
+    var orderedSlotIds: [String] { slots.map(\.id) }
+}

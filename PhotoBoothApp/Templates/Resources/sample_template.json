@@ -1,0 +1,47 @@
+{
+  "templateId": "sample-grid-4x6",
+  "displayName": "4-Photo Grid",
+  "captureMode": "grid_4x6",
+  "canvas": {
+    "widthPx": 1200,
+    "heightPx": 1800,
+    "dpi": 300
+  },
+  "slots": [
+    {
+      "id": "slot1",
+      "x": 60,
+      "y": 120,
+      "width": 520,
+      "height": 700,
+      "mirrorCrop": true
+    },
+    {
+      "id": "slot2",
+      "x": 620,
+      "y": 120,
+      "width": 520,
+      "height": 700,
+      "mirrorCrop": true
+    },
+    {
+      "id": "slot3",
+      "x": 60,
+      "y": 860,
+      "width": 520,
+      "height": 700,
+      "mirrorCrop": true
+    },
+    {
+      "id": "slot4",
+      "x": 620,
+      "y": 860,
+      "width": 520,
+      "height": 700,
+      "mirrorCrop": true
+    }
+  ],
+  "overlay": {
+    "assetPath": "sample_overlay.png"
+  }
+}
