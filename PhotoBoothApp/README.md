@@ -1,6 +1,6 @@
-# VIVITOK Photo Booth (Phase 1)
+# VIVITOK Photo Booth
 
-Native SwiftUI iPad kiosk shell: manual capture → per-slot retake → template composite → stub share/feedback.
+Native SwiftUI iPad kiosk: capture, Vision auto-capture, editor/filters, session-scoped voice, reviews — print/QR in Phase 5.
 
 ## Open in Xcode
 
@@ -17,7 +17,7 @@ python3 scripts/generate_xcodeproj.py
 ## Run on a physical iPad
 
 1. Connect the iPad via USB and trust the Mac.
-2. Build & Run (⌘R). Grant **Camera** when prompted.
+2. Build & Run (⌘R). Grant **Camera**, **Microphone**, and **Speech Recognition** when prompted.
 3. At attract, tap **Tap to Start** — a new `sessionId` (UUID) is created for the guest session.
 4. **Live capture:** mirrored preview, safe-frame guide, **Tap to Snap**; 3-second countdown lives under `capturing` (not a top-level state). Exposure, focus, and white balance lock before each still.
 5. Capture all four slots (sample 4-up template), then **Edit review:** tap a slot region to retake only that photo.
@@ -33,6 +33,12 @@ python3 scripts/generate_xcodeproj.py
 - `Templates/Resources/sample_template.json` — 1200×1800 canvas, four slots.
 - `Templates/Resources/sample_overlay.png` — transparent PNG frame drawn on top during compositing (`TemplateCompositor`, off main actor).
 
-## Phase 1 boundaries
+## Voice (Phase 4)
 
-No Vision auto-capture, voice, filters/editor, silent print, or QR upload — see `docs/requirements.md` §6.
+After **Tap to Start**, the app plays a short chime and listens for on-device commands (Anker USB mic preferred). The listening pill shows **Listening** vs **Mic paused** during TTS, capture, and print. Toggle voice in Admin → **Voice commands**.
+
+Run parser unit tests: **⌘U** (scheme includes `PhotoBoothAppTests`).
+
+## Remaining (Phase 5+)
+
+Silent AirPrint, group QR upload, and `web-gallery/` — see `docs/requirements.md` §6.

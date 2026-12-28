@@ -1,0 +1,49 @@
+import Foundation
+
+/// Template- and catalog-aware context for phrase parsing.
+struct VoiceParseContext: Equatable, Sendable {
+    var orderedSlotIds: [String]
+    var styleAliases: [String: String]
+    var complimentTags: [String]
+
+    static let defaultComplimentTags = [
+        "Fun props!",
+        "Great prints!",
+        "Easy to use!",
+    ]
+
+    static let empty = VoiceParseContext(orderedSlotIds: [], styleAliases: [:], complimentTags: defaultComplimentTags)
+
+    static func from(template: EventTemplate?, styles: [StyleDescriptor]) -> VoiceParseContext {
+        let slots = template?.orderedSlotIds ?? []
+        var aliases: [String: String] = [:]
+        for style in styles where style.isAvailable {
+            aliases[normalize(style.displayName)] = style.id
+            switch style.id {
+            case "ci-noir":
+                aliases["black and white"] = style.id
+                aliases["black white"] = style.id
+                aliases["noir"] = style.id
+            case "ci-sepia":
+                aliases["sepia"] = style.id
+                aliases["vintage"] = style.id
+            default:
+                break
+            }
+        }
+        return VoiceParseContext(
+            orderedSlotIds: slots,
+            styleAliases: aliases,
+            complimentTags: VoiceParseContext.defaultComplimentTags
+        )
+    }
+
+    static func normalize(_ text: String) -> String {
+        text
+            .lowercased()
+            .folding(options: .diacriticInsensitive, locale: .current)
+            .replacingOccurrences(of: "[^a-z0-9\\s]", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}

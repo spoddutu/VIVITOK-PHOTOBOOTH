@@ -11,6 +11,7 @@ struct AdminShellView: View {
                 Section("Capture") {
                     Toggle("Auto-capture (Vision)", isOn: $viewModel.autoCaptureEnabled)
                     Toggle("Hand-pose trigger", isOn: $viewModel.handPoseTriggerEnabled)
+                    Toggle("Voice commands", isOn: $viewModel.voiceCommandsEnabled)
                 }
 
                 Section("Reviews") {

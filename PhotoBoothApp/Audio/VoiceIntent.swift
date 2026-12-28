@@ -1,0 +1,17 @@
+import Foundation
+
+/// Parsed guest voice command mapped to booth actions.
+enum VoiceIntent: Equatable, Sendable {
+    case snap
+    case cancel
+    case retake(slotNumber: Int)
+    case looksGood
+    case selectStyle(id: String)
+    case autoEnhance
+    case undo
+    case printCopies(Int)
+    case finishSession
+    case setRating(Int)
+    case addTag(String)
+    case none
+}

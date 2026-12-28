@@ -1,19 +1,15 @@
 import SwiftUI
 
 struct FeedbackView: View {
-    static let complimentTags = [
-        "Fun props!",
-        "Great prints!",
-        "Easy to use!",
-    ]
+    static let complimentTags = VoiceParseContext.defaultComplimentTags
 
     let googleReviewURL: String?
     let secondsRemaining: Int?
+    var voiceStatus: VoiceListeningDisplayStatus = .off
+    @Binding var rating: Int
+    @Binding var selectedTags: Set<String>
     let onSubmit: (Int, [String]) -> Void
     let onFinish: () -> Void
-
-    @State private var rating = 0
-    @State private var selectedTags: Set<String> = []
 
     var body: some View {
         ZStack {
@@ -25,6 +21,11 @@ struct FeedbackView: View {
             .ignoresSafeArea()
 
             VStack(spacing: 24) {
+                HStack {
+                    ListeningStatusPill(status: voiceStatus)
+                    Spacer()
+                }
+
                 if let secondsRemaining {
                     Text("Resetting in \(secondsRemaining)s")
                         .font(.subheadline.weight(.medium))

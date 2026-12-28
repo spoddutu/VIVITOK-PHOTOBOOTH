@@ -18,6 +18,14 @@ SOURCES = [
     "Camera/CameraPreviewView.swift",
     "Vision/SafeFrameGeometry.swift",
     "Vision/VisionCaptureMonitor.swift",
+    "Audio/VoiceIntent.swift",
+    "Audio/VoiceParseContext.swift",
+    "Audio/VoiceCommandParser.swift",
+    "Audio/VoiceListeningDisplayStatus.swift",
+    "Audio/AudioSessionConfigurator.swift",
+    "Audio/PromptSpeaker.swift",
+    "Audio/SpeechRecognitionCoordinator.swift",
+    "Audio/VoiceSessionController.swift",
     "Reviews/SessionReview.swift",
     "Reviews/ReviewStore.swift",
     "Reviews/QRCodeGenerator.swift",
@@ -40,6 +48,11 @@ SOURCES = [
     "Views/SafeFrameGuide.swift",
     "Views/AdminPinView.swift",
     "Views/AdminShellView.swift",
+    "Views/ListeningStatusPill.swift",
+]
+
+TEST_SOURCES = [
+    "../PhotoBoothAppTests/VoiceCommandParserTests.swift",
 ]
 
 RESOURCES = [
@@ -100,6 +113,7 @@ def main() -> None:
         "Models": [s for s in SOURCES if s.startswith("Models/")],
         "Camera": [s for s in SOURCES if s.startswith("Camera/")],
         "Vision": [s for s in SOURCES if s.startswith("Vision/")],
+        "Audio": [s for s in SOURCES if s.startswith("Audio/")],
         "Reviews": [s for s in SOURCES if s.startswith("Reviews/")],
         "Templates": [s for s in SOURCES if s.startswith("Templates/")],
         "Editor": [s for s in SOURCES if s.startswith("Editor/")],
@@ -166,7 +180,7 @@ def main() -> None:
     for gname, paths in groups.items():
         if gname == "TemplateResources":
             lines.append(group_block(group_ids[gname], "Resources", paths, path="Resources"))
-        elif gname in ("App", "Models", "Camera", "Vision", "Reviews", "Editor", "Views"):
+        elif gname in ("App", "Models", "Camera", "Vision", "Audio", "Reviews", "Editor", "Views"):
             lines.append(group_block(group_ids[gname], gname, paths, path=gname))
         elif gname == "Templates":
             tpl_swift = paths
@@ -183,7 +197,7 @@ def main() -> None:
     lines.append(f"\t\t{main_group} = {{")
     lines.append("\t\t\tisa = PBXGroup;")
     lines.append("\t\t\tchildren = (")
-    for g in ["App", "Models", "Camera", "Vision", "Reviews", "Templates", "Editor", "Views", "Resources", "Products"]:
+    for g in ["App", "Models", "Camera", "Vision", "Audio", "Reviews", "Templates", "Editor", "Views", "Resources", "Products"]:
         if g == "Products":
             lines.append(f"\t\t\t\t{products} /* Products */,")
         else:

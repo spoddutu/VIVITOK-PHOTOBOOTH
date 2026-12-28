@@ -9,6 +9,12 @@ struct EditReviewView: View {
             Color.black.ignoresSafeArea()
 
             VStack(spacing: 16) {
+                HStack {
+                    ListeningStatusPill(status: viewModel.voiceSession.displayStatus)
+                    Spacer()
+                }
+                .padding(.horizontal, 24)
+
                 headerRow
 
                 if let composite = viewModel.compositePreview {
@@ -106,6 +112,7 @@ struct EditReviewView: View {
                 title: "Brightness",
                 value: viewModel.editorSnapshot.adjustments.brightness,
                 onEditingChanged: { editing in
+                    viewModel.isEditorSliderDragging = editing
                     if editing { viewModel.beginEditorAdjustmentDrag() }
                 },
                 onChange: { viewModel.updateEditorAdjustment(\.brightness, value: $0) }
@@ -114,6 +121,7 @@ struct EditReviewView: View {
                 title: "Exposure",
                 value: viewModel.editorSnapshot.adjustments.exposure,
                 onEditingChanged: { editing in
+                    viewModel.isEditorSliderDragging = editing
                     if editing { viewModel.beginEditorAdjustmentDrag() }
                 },
                 onChange: { viewModel.updateEditorAdjustment(\.exposure, value: $0) }
@@ -122,6 +130,7 @@ struct EditReviewView: View {
                 title: "Contrast",
                 value: viewModel.editorSnapshot.adjustments.contrast,
                 onEditingChanged: { editing in
+                    viewModel.isEditorSliderDragging = editing
                     if editing { viewModel.beginEditorAdjustmentDrag() }
                 },
                 onChange: { viewModel.updateEditorAdjustment(\.contrast, value: $0) }
@@ -130,6 +139,7 @@ struct EditReviewView: View {
                 title: "Warmth",
                 value: viewModel.editorSnapshot.adjustments.warmth,
                 onEditingChanged: { editing in
+                    viewModel.isEditorSliderDragging = editing
                     if editing { viewModel.beginEditorAdjustmentDrag() }
                 },
                 onChange: { viewModel.updateEditorAdjustment(\.warmth, value: $0) }
@@ -139,6 +149,7 @@ struct EditReviewView: View {
                 value: viewModel.editorSnapshot.adjustments.vignette,
                 range: 0 ... 1,
                 onEditingChanged: { editing in
+                    viewModel.isEditorSliderDragging = editing
                     if editing { viewModel.beginEditorAdjustmentDrag() }
                 },
                 onChange: { viewModel.updateEditorAdjustment(\.vignette, value: $0) }

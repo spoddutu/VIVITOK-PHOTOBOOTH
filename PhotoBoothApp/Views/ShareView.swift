@@ -3,6 +3,7 @@ import SwiftUI
 /// Phase 5 will add QR upload and gallery URL. Phase 1 stub to complete the flow.
 struct ShareView: View {
     let sessionId: UUID
+    var voiceStatus: VoiceListeningDisplayStatus = .off
     let onDone: () -> Void
 
     var body: some View {
@@ -10,6 +11,11 @@ struct ShareView: View {
             Color(red: 0.08, green: 0.08, blue: 0.12).ignoresSafeArea()
 
             VStack(spacing: 28) {
+                HStack {
+                    ListeningStatusPill(status: voiceStatus)
+                    Spacer()
+                }
+                .padding(.horizontal, 24)
                 Image(systemName: "qrcode")
                     .font(.system(size: 80))
                     .foregroundStyle(.white.opacity(0.35))

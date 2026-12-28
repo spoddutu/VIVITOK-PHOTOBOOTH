@@ -10,6 +10,7 @@ final class BoothViewModel {
         didSet {
             guard oldValue != state else { return }
             syncVisionWithState()
+            syncVoiceWithState()
         }
     }
     private(set) var eventConfig: EventConfig
@@ -43,6 +44,21 @@ final class BoothViewModel {
         }
     }
 
+    var voiceCommandsEnabled = KioskSettings.voiceCommandsEnabled {
+        didSet {
+            KioskSettings.voiceCommandsEnabled = voiceCommandsEnabled
+            voiceSession.setDisabled(!voiceCommandsEnabled)
+            syncVoiceWithState()
+        }
+    }
+
+    /// Touch wins over voice while a slider is actively dragged (requirements §2.C).
+    var isEditorSliderDragging = false
+
+    /// Shared with `FeedbackView` so voice star/tags stay in sync with touch.
+    var voiceFeedbackRating = 0
+    var voiceFeedbackTags: Set<String> = []
+
     var canUndoEditor: Bool { !editorUndoStack.isEmpty }
     var showsReviewTimeoutWarning: Bool {
         guard let reviewSecondsRemaining else { return false }
@@ -50,6 +66,7 @@ final class BoothViewModel {
     }
 
     let camera = CameraManager()
+    let voiceSession = VoiceSessionController()
     let reviewStore = ReviewStore()
     private let templateLoader = TemplateLoader()
     private let compositor = TemplateCompositor()
@@ -61,14 +78,117 @@ final class BoothViewModel {
     private var reviewTimerTask: Task<Void, Never>?
     private var feedbackTimerTask: Task<Void, Never>?
     private var compositeRebuildTask: Task<Void, Never>?
+    private var voicePrintTask: Task<Void, Never>?
+    private var lastVoicePrintAt: Date?
     private static let countdownSeconds = 3
+    private static let voicePrintDebounceSeconds: TimeInterval = 2
 
     init(eventConfig: EventConfig = .sample) {
         self.eventConfig = eventConfig
         loadTemplate()
         configureVisionMonitor()
+        configureVoiceSession()
         syncVisionWithState()
+        syncVoiceWithState()
         Task { await loadEditorStyles() }
+    }
+
+    private func configureVoiceSession() {
+        voiceSession.onRecognizedText = { [weak self] text, isFinal in
+            guard isFinal else { return }
+            Task { @MainActor in
+                self?.handleVoiceUtterance(text)
+            }
+        }
+    }
+
+    private func syncVoiceWithState() {
+        voiceSession.sync(boothState: state, voiceEnabled: voiceCommandsEnabled)
+    }
+
+    private func voiceParseContext() -> VoiceParseContext {
+        VoiceParseContext.from(template: template, styles: availableStyles)
+    }
+
+    private func handleVoiceUtterance(_ text: String) {
+        guard voiceCommandsEnabled else { return }
+        let intent = voiceSession.parse(text: text, state: state, context: voiceParseContext())
+        guard intent != .none else { return }
+
+        if state == .reviewEdit, isEditorSliderDragging {
+            switch intent {
+            case .selectStyle, .autoEnhance, .undo:
+                return
+            default:
+                break
+            }
+        }
+
+        switch intent {
+        case .snap:
+            tapSnap()
+        case .cancel:
+            Task { await cancelToIdle() }
+        case .retake(let slotNumber):
+            retakeFromVoice(slotNumber: slotNumber)
+        case .looksGood:
+            looksGood()
+        case .selectStyle(let id):
+            selectStyle(id: id)
+        case .autoEnhance:
+            autoEnhance()
+        case .undo:
+            undoEditor()
+        case .printCopies(let copies):
+            voiceRequestPrint(copies: copies)
+        case .finishSession:
+            voiceFinishCurrentStage()
+        case .setRating(let rating):
+            voiceFeedbackRating = rating
+        case .addTag(let tag):
+            voiceFeedbackTags.insert(tag)
+        case .none:
+            break
+        }
+    }
+
+    private func retakeFromVoice(slotNumber: Int) {
+        guard let template else { return }
+        let index = slotNumber - 1
+        guard index >= 0, index < template.orderedSlotIds.count else { return }
+        retake(slotId: template.orderedSlotIds[index])
+    }
+
+    private func voiceRequestPrint(copies: Int) {
+        guard state == .printShare else { return }
+        let now = Date()
+        if let last = lastVoicePrintAt, now.timeIntervalSince(last) < Self.voicePrintDebounceSeconds {
+            return
+        }
+        lastVoicePrintAt = now
+        voicePrintTask?.cancel()
+        voicePrintTask = Task { [weak self] in
+            guard let self else { return }
+            self.voiceSession.pauseForPrint()
+            // Phase 5 hooks silent AirPrint here.
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            self.voiceSession.resumeAfterPrint()
+            _ = copies
+        }
+    }
+
+    private func voiceFinishCurrentStage() {
+        switch state {
+        case .printShare:
+            donePrintShare()
+        case .feedback:
+            guard voiceFeedbackRating > 0 else { return }
+            submitFeedback(rating: voiceFeedbackRating, tags: Array(voiceFeedbackTags))
+            Task { await finishFeedback() }
+        default:
+            break
+        }
     }
 
     private func configureVisionMonitor() {
@@ -132,7 +252,12 @@ final class BoothViewModel {
         resetEditorState()
         captureSession = CaptureSession(eventId: eventConfig.eventId)
         currentSlotIndex = 0
+        voiceFeedbackRating = 0
+        voiceFeedbackTags = []
         await camera.startSession()
+        if let sessionId = captureSession?.sessionId {
+            await voiceSession.startSession(sessionId: sessionId, voiceEnabled: voiceCommandsEnabled)
+        }
         state = .framing
     }
 
@@ -440,6 +565,8 @@ final class BoothViewModel {
         stopReviewTimer()
         stopFeedbackTimer()
         compositeRebuildTask?.cancel()
+        voicePrintTask?.cancel()
+        voiceSession.teardown()
         visionMonitor.resetFramingSpell()
         captureSession = nil
         compositePreview = nil

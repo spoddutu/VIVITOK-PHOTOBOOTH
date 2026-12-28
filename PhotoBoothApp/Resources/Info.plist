@@ -24,6 +24,10 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>VIVITOK Photo Booth uses the front camera to capture guest photos for prints and sharing.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>VIVITOK Photo Booth uses the microphone for hands-free voice commands during your photo session.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>VIVITOK Photo Booth recognizes on-device voice commands so guests can snap, edit, and print without touching the screen.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

@@ -14,6 +14,10 @@ struct LiveCaptureView: View {
             SafeFrameGuide()
 
             VStack {
+                HStack {
+                    ListeningStatusPill(status: viewModel.voiceSession.displayStatus)
+                    Spacer()
+                }
                 headerBar
                 Spacer()
                 if case .capturing(let sub) = viewModel.state {

@@ -1,0 +1,124 @@
+import Foundation
+
+/// Maps normalized speech to intents per `BoothState` (requirements §2.C).
+struct VoiceCommandParser: Sendable {
+    func parse(text: String, state: BoothState, context: VoiceParseContext) -> VoiceIntent {
+        let phrase = VoiceParseContext.normalize(text)
+        guard !phrase.isEmpty else { return .none }
+
+        switch state {
+        case .idle:
+            return .none
+        case .framing:
+            return parseFraming(phrase)
+        case .capturing:
+            return .none
+        case .reviewEdit:
+            return parseReviewEdit(phrase, context: context)
+        case .printShare:
+            return parsePrintShare(phrase)
+        case .feedback:
+            return parseFeedback(phrase, context: context)
+        }
+    }
+
+    private func parseFraming(_ phrase: String) -> VoiceIntent {
+        if matches(phrase, any: ["take photo", "take picture", "take a photo", "snap", "ready", "cheese"]) {
+            return .snap
+        }
+        if matches(phrase, any: ["cancel", "stop", "go back", "never mind", "nevermind"]) {
+            return .cancel
+        }
+        return .none
+    }
+
+    private func parseReviewEdit(_ phrase: String, context: VoiceParseContext) -> VoiceIntent {
+        if let slot = retakeSlotNumber(from: phrase) {
+            return .retake(slotNumber: slot)
+        }
+        if matches(phrase, any: ["looks good", "look good", "next", "continue", "done editing"]) {
+            return .looksGood
+        }
+        if matches(phrase, any: ["auto enhance", "autoenhance", "enhance", "auto fix"]) {
+            return .autoEnhance
+        }
+        if matches(phrase, any: ["undo", "go back"]) {
+            return .undo
+        }
+        if let styleId = matchStyle(phrase, context: context) {
+            return .selectStyle(id: styleId)
+        }
+        return .none
+    }
+
+    private func parsePrintShare(_ phrase: String) -> VoiceIntent {
+        if matches(phrase, any: ["print one more", "one more print", "another print"]) {
+            return .printCopies(1)
+        }
+        if matches(phrase, any: ["print", "print it", "print photo", "print please"]) {
+            return .printCopies(1)
+        }
+        if matches(phrase, any: ["finish", "done", "all done", "im done", "i am done"]) {
+            return .finishSession
+        }
+        return .none
+    }
+
+    private func parseFeedback(_ phrase: String, context: VoiceParseContext) -> VoiceIntent {
+        if let rating = rating(from: phrase) {
+            return .setRating(rating)
+        }
+        for tag in context.complimentTags {
+            if phrase.contains(VoiceParseContext.normalize(tag)) {
+                return .addTag(tag)
+            }
+        }
+        if matches(phrase, any: ["finish", "done", "all done", "submit"]) {
+            return .finishSession
+        }
+        return .none
+    }
+
+    private func matches(_ phrase: String, any candidates: [String]) -> Bool {
+        candidates.contains { phrase == $0 || phrase.contains($0) }
+    }
+
+    private func retakeSlotNumber(from phrase: String) -> Int? {
+        if phrase.contains("retake") {
+            let tokens = phrase.split(separator: " ")
+            if let last = tokens.last, let n = Int(last) { return n }
+            if let idx = tokens.firstIndex(of: "slot"), idx + 1 < tokens.count,
+               let n = Int(tokens[idx + 1]) {
+                return n
+            }
+        }
+        return nil
+    }
+
+    private func rating(from phrase: String) -> Int? {
+        let wordMap: [String: Int] = [
+            "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+            "1": 1, "2": 2, "3": 3, "4": 4, "5": 5,
+        ]
+        if phrase.contains("star") {
+            for (word, value) in wordMap {
+                if phrase.contains(word) { return value }
+            }
+        }
+        if phrase == "five stars" || phrase.contains("five star") { return 5 }
+        if phrase == "four stars" || phrase.contains("four star") { return 4 }
+        if phrase == "three stars" || phrase.contains("three star") { return 3 }
+        if phrase == "two stars" || phrase.contains("two star") { return 2 }
+        if phrase == "one star" || phrase.contains("one star") { return 1 }
+        return nil
+    }
+
+    private func matchStyle(_ phrase: String, context: VoiceParseContext) -> String? {
+        if let exact = context.styleAliases[phrase] { return exact }
+        let sortedKeys = context.styleAliases.keys.sorted { $0.count > $1.count }
+        for key in sortedKeys where phrase.contains(key) {
+            return context.styleAliases[key]
+        }
+        return nil
+    }
+}

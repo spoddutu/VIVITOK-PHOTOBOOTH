@@ -9,6 +9,7 @@ enum KioskSettings {
     static let defaultAdminPIN = "1234"
     static var autoCaptureEnabled = true
     static var handPoseTriggerEnabled = false
+    static var voiceCommandsEnabled = true
 
     static func applyAtLaunch() {
         UIApplication.shared.isIdleTimerDisabled = true

@@ -21,7 +21,10 @@ struct BoothRootView: View {
                     EditReviewView(viewModel: viewModel)
 
                 case .printShare:
-                    ShareView(sessionId: viewModel.captureSession?.sessionId ?? UUID()) {
+                    ShareView(
+                        sessionId: viewModel.captureSession?.sessionId ?? UUID(),
+                        voiceStatus: viewModel.voiceSession.displayStatus
+                    ) {
                         viewModel.donePrintShare()
                     }
 
@@ -29,6 +32,9 @@ struct BoothRootView: View {
                     FeedbackView(
                         googleReviewURL: viewModel.eventConfig.googleReviewURL,
                         secondsRemaining: viewModel.feedbackSecondsRemaining,
+                        voiceStatus: viewModel.voiceSession.displayStatus,
+                        rating: $viewModel.voiceFeedbackRating,
+                        selectedTags: $viewModel.voiceFeedbackTags,
                         onSubmit: { rating, tags in
                             viewModel.submitFeedback(rating: rating, tags: tags)
                         },
