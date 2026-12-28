@@ -18,6 +18,13 @@ SOURCES = [
     "Camera/CameraPreviewView.swift",
     "Templates/TemplateLoader.swift",
     "Templates/TemplateCompositor.swift",
+    "Editor/StyleProvider.swift",
+    "Editor/EditorAdjustments.swift",
+    "Editor/CoreImageStyleProvider.swift",
+    "Editor/CoreMLStyleProvider.swift",
+    "Editor/CloudStyleProvider.swift",
+    "Editor/ImageEditorEngine.swift",
+    "Editor/StyleCatalog.swift",
     "Views/AttractView.swift",
     "Views/LiveCaptureView.swift",
     "Views/EditReviewView.swift",
@@ -85,6 +92,7 @@ def main() -> None:
         "Models": [s for s in SOURCES if s.startswith("Models/")],
         "Camera": [s for s in SOURCES if s.startswith("Camera/")],
         "Templates": [s for s in SOURCES if s.startswith("Templates/")],
+        "Editor": [s for s in SOURCES if s.startswith("Editor/")],
         "Views": [s for s in SOURCES if s.startswith("Views/")],
         "Resources": [r for r in RESOURCES if r.startswith("Resources/")],
         "TemplateResources": [r for r in RESOURCES if r.startswith("Templates/Resources")],
@@ -148,7 +156,7 @@ def main() -> None:
     for gname, paths in groups.items():
         if gname == "TemplateResources":
             lines.append(group_block(group_ids[gname], "Resources", paths, path="Resources"))
-        elif gname in ("App", "Models", "Camera", "Views"):
+        elif gname in ("App", "Models", "Camera", "Editor", "Views"):
             lines.append(group_block(group_ids[gname], gname, paths, path=gname))
         elif gname == "Templates":
             tpl_swift = paths
@@ -165,7 +173,7 @@ def main() -> None:
     lines.append(f"\t\t{main_group} = {{")
     lines.append("\t\t\tisa = PBXGroup;")
     lines.append("\t\t\tchildren = (")
-    for g in ["App", "Models", "Camera", "Templates", "Views", "Resources", "Products"]:
+    for g in ["App", "Models", "Camera", "Templates", "Editor", "Views", "Resources", "Products"]:
         if g == "Products":
             lines.append(f"\t\t\t\t{products} /* Products */,")
         else:

@@ -8,6 +8,7 @@ Icon?
 # Xcode
 build/
 DerivedData/
+PhotoBoothApp/.derivedData/
 *.pbxuser
 !default.pbxuser
 *.mode1v3

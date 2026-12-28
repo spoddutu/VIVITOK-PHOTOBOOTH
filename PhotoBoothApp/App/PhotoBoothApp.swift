@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct PhotoBoothApp: App {
+    @UIApplicationDelegateAdaptor(BoothAppDelegate.self) private var appDelegate
+
     init() {
         KioskSettings.applyAtLaunch()
     }
@@ -12,5 +14,15 @@ struct PhotoBoothApp: App {
                 .statusBarHidden(true)
                 .persistentSystemOverlays(.hidden)
         }
+    }
+}
+
+/// Kiosk stays portrait while Info.plist declares all iPad orientations (App Store requirement).
+final class BoothAppDelegate: NSObject, UIApplicationDelegate {
+    func application(
+        _ application: UIApplication,
+        supportedInterfaceOrientationsFor window: UIWindow?
+    ) -> UIInterfaceOrientationMask {
+        .portrait
     }
 }

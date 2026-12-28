@@ -30,6 +30,9 @@ final class CameraManager: NSObject {
     let session = AVCaptureSession()
     private let photoOutput = AVCapturePhotoOutput()
     private var captureDevice: AVCaptureDevice?
+
+    /// Device bound to the active session (for preview rotation coordinator).
+    var previewDevice: AVCaptureDevice? { captureDevice }
     private var photoContinuation: CheckedContinuation<UIImage, Error>?
 
     override init() {
@@ -176,6 +179,7 @@ extension CameraManager: AVCapturePhotoCaptureDelegate {
                 return
             }
             image = image.normalizedOrientation()
+            image = image.mirroredLikePreview()
             photoContinuation?.resume(returning: image)
             photoContinuation = nil
         }
@@ -188,6 +192,17 @@ private extension UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = scale
         return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            draw(in: CGRect(origin: .zero, size: size))
+        }
+    }
+
+    /// Match horizontally mirrored live preview (requirements §2 live mirror preview).
+    func mirroredLikePreview() -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+            ctx.cgContext.translateBy(x: size.width, y: 0)
+            ctx.cgContext.scaleBy(x: -1, y: 1)
             draw(in: CGRect(origin: .zero, size: size))
         }
     }

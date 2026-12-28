@@ -5,7 +5,10 @@ struct LiveCaptureView: View {
 
     var body: some View {
         ZStack {
-            CameraPreviewView(session: viewModel.camera.session)
+            CameraPreviewView(
+                session: viewModel.camera.session,
+                captureDevice: viewModel.camera.previewDevice
+            )
                 .ignoresSafeArea()
 
             SafeFrameGuide()
