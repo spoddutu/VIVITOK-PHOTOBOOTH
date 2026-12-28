@@ -34,7 +34,7 @@
           "id": { "type": "string" },
           "layoutFileName": {
             "type": "string",
-            "description": "JSON file under {contentRoot}/templates/"
+            "description": "JSON under events/{eventId}/templates/ or shared {contentRoot}/templates/ (event path wins)"
           },
           "captureMode": {
             "type": "string",
@@ -99,7 +99,7 @@
           "id": { "type": "string" },
           "imageFileName": {
             "type": "string",
-            "description": "Image under {contentRoot}/poses/"
+            "description": "Image under events/{eventId}/poses/ or shared {contentRoot}/poses/ (event path wins)"
           },
           "displayTitle": { "type": "string" },
           "ttsHint": { "type": "string" },

@@ -37,7 +37,7 @@ struct AdminShellView: View {
                     Text(viewModel.contentLibraryPath)
                         .font(.footnote)
                         .textSelection(.enabled)
-                    Text("Add templates under templates/, poses under poses/, stickers under stickers/ (or events/{eventId}/stickers/), and manifest.json under events/{eventId}/ via Files, Finder, or Apple Configurator.")
+                    Text("Shared pools: templates/, poses/, stickers/. Per-event overrides (same filename wins): events/{eventId}/templates/, poses/, stickers/. Manifest: events/{eventId}/manifest.json.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

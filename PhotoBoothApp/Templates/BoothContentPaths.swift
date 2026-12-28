@@ -25,6 +25,14 @@ enum BoothContentPaths {
         eventsURL(eventId: eventId).appendingPathComponent("stickers", isDirectory: true)
     }
 
+    static func eventTemplatesURL(eventId: String) -> URL {
+        eventsURL(eventId: eventId).appendingPathComponent("templates", isDirectory: true)
+    }
+
+    static func eventPosesURL(eventId: String) -> URL {
+        eventsURL(eventId: eventId).appendingPathComponent("poses", isDirectory: true)
+    }
+
     static func eventsURL(eventId: String) -> URL {
         contentRoot.appendingPathComponent("events/\(eventId)", isDirectory: true)
     }
@@ -41,12 +49,24 @@ enum BoothContentPaths {
         try fm.createDirectory(at: contentRoot.appendingPathComponent("events", isDirectory: true), withIntermediateDirectories: true)
     }
 
-    static func layoutFileURL(fileName: String) -> URL {
-        templatesURL.appendingPathComponent(fileName)
+    /// Resolves layout JSON: `events/{eventId}/templates/` first, then shared `templates/`.
+    static func layoutFileURL(fileName: String, eventId: String) -> URL? {
+        let fm = FileManager.default
+        let eventPath = eventTemplatesURL(eventId: eventId).appendingPathComponent(fileName)
+        if fm.fileExists(atPath: eventPath.path) { return eventPath }
+        let sharedPath = templatesURL.appendingPathComponent(fileName)
+        if fm.fileExists(atPath: sharedPath.path) { return sharedPath }
+        return nil
     }
 
-    static func poseImageURL(fileName: String) -> URL {
-        posesURL.appendingPathComponent(fileName)
+    /// Resolves pose image: `events/{eventId}/poses/` first, then shared `poses/`.
+    static func poseImageURL(fileName: String, eventId: String) -> URL? {
+        let fm = FileManager.default
+        let eventPath = eventPosesURL(eventId: eventId).appendingPathComponent(fileName)
+        if fm.fileExists(atPath: eventPath.path) { return eventPath }
+        let sharedPath = posesURL.appendingPathComponent(fileName)
+        if fm.fileExists(atPath: sharedPath.path) { return sharedPath }
+        return nil
     }
 
     /// Resolves sticker PNG: event folder first, then shared `stickers/` pool.

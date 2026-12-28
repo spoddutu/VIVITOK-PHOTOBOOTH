@@ -40,7 +40,6 @@ struct EventManifestLoader: Sendable {
 
     func validate(_ manifest: EventManifest) -> EventManifestValidation {
         var result = EventManifestValidation()
-        let fm = FileManager.default
 
         for mode in manifest.enabledCaptureModes {
             let listed = manifest.templates.filter { $0.captureMode == mode }
@@ -57,8 +56,7 @@ struct EventManifestLoader: Sendable {
                 resolved = listed.first
             }
             if let entry = resolved {
-                let path = BoothContentPaths.layoutFileURL(fileName: entry.layoutFileName)
-                if !fm.fileExists(atPath: path.path) {
+                if BoothContentPaths.layoutFileURL(fileName: entry.layoutFileName, eventId: manifest.eventId) == nil {
                     result.warnings.append("Missing layout file \(entry.layoutFileName) for mode \(mode.rawValue).")
                     result.isRunnable = false
                 }
@@ -66,8 +64,7 @@ struct EventManifestLoader: Sendable {
         }
 
         for pose in manifest.poses {
-            let path = BoothContentPaths.poseImageURL(fileName: pose.imageFileName)
-            if !fm.fileExists(atPath: path.path) {
+            if BoothContentPaths.poseImageURL(fileName: pose.imageFileName, eventId: manifest.eventId) == nil {
                 result.warnings.append("Missing pose image \(pose.imageFileName) for pose \(pose.id).")
             }
         }
@@ -95,11 +92,11 @@ struct EventManifestLoader: Sendable {
         case .template:
             guard let mode = context.selectedCaptureMode else { return [] }
             let listed = manifest.templates.filter { entry in
-                entry.captureMode == mode && layoutExists(entry)
+                entry.captureMode == mode && layoutExists(entry, eventId: manifest.eventId)
             }
             return listed.map { .template($0) }
         case .pose:
-            let available = manifest.poses.filter { poseExists($0) }
+            let available = manifest.poses.filter { poseExists($0, eventId: manifest.eventId) }
             return available.map { .pose($0) }
         }
     }
@@ -112,18 +109,18 @@ struct EventManifestLoader: Sendable {
         if let id = context.selectedTemplateCatalogId {
             return manifest.templateCatalogEntry(id: id)
         }
-        let listed = manifest.templates.filter { $0.captureMode == mode && layoutExists($0) }
+        let listed = manifest.templates.filter { $0.captureMode == mode && layoutExists($0, eventId: manifest.eventId) }
         if listed.count == 1 { return listed[0] }
         if listed.isEmpty { return manifest.defaultTemplate(for: mode) }
         return nil
     }
 
-    private func layoutExists(_ entry: TemplateCatalogEntry) -> Bool {
-        FileManager.default.fileExists(atPath: BoothContentPaths.layoutFileURL(fileName: entry.layoutFileName).path)
+    private func layoutExists(_ entry: TemplateCatalogEntry, eventId: String) -> Bool {
+        BoothContentPaths.layoutFileURL(fileName: entry.layoutFileName, eventId: eventId) != nil
     }
 
     func availablePoses(manifest: EventManifest) -> [PoseDescriptor] {
-        manifest.poses.filter { poseExists($0) }
+        manifest.poses.filter { poseExists($0, eventId: manifest.eventId) }
     }
 
     func availableStickers(manifest: EventManifest) -> [StickerDescriptor] {
@@ -131,8 +128,8 @@ struct EventManifestLoader: Sendable {
         return manifest.stickers.filter { stickerExists($0, eventId: manifest.eventId) }
     }
 
-    private func poseExists(_ pose: PoseDescriptor) -> Bool {
-        FileManager.default.fileExists(atPath: BoothContentPaths.poseImageURL(fileName: pose.imageFileName).path)
+    private func poseExists(_ pose: PoseDescriptor, eventId: String) -> Bool {
+        BoothContentPaths.poseImageURL(fileName: pose.imageFileName, eventId: eventId) != nil
     }
 
     private func stickerExists(_ sticker: StickerDescriptor, eventId: String) -> Bool {

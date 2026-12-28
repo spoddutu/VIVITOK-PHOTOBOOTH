@@ -28,6 +28,7 @@ actor TemplateCompositor {
         template: EventTemplate,
         slotImages: [String: UIImage],
         templatesDirectory: URL? = nil,
+        eventId: String? = nil,
         stickerPlacements: [StickerPlacement] = [],
         stickerAssetsByCatalogId: [String: CompositorStickerAsset] = [:]
     ) async throws -> UIImage {
@@ -36,6 +37,7 @@ actor TemplateCompositor {
                 template: template,
                 slotImages: slotImages,
                 templatesDirectory: templatesDirectory,
+                eventId: eventId,
                 stickerPlacements: stickerPlacements,
                 stickerAssetsByCatalogId: stickerAssetsByCatalogId,
                 loader: TemplateLoader()
@@ -47,6 +49,7 @@ actor TemplateCompositor {
         template: EventTemplate,
         slotImages: [String: UIImage],
         templatesDirectory: URL?,
+        eventId: String?,
         stickerPlacements: [StickerPlacement],
         stickerAssetsByCatalogId: [String: CompositorStickerAsset],
         loader: TemplateLoader
@@ -82,7 +85,8 @@ actor TemplateCompositor {
 
             if let overlay = try? loader.overlayImage(
                 named: template.overlay.assetPath,
-                templatesDirectory: templatesDirectory
+                templatesDirectory: templatesDirectory,
+                eventId: eventId
             ),
                let cgOverlay = overlay.cgImage {
                 ctx.cgContext.draw(cgOverlay, in: CGRect(x: 0, y: 0, width: width, height: height))

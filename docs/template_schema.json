@@ -46,7 +46,7 @@
       "properties": {
         "assetPath": {
           "type": "string",
-          "description": "Bundle-relative or on-disk path to transparent PNG"
+          "description": "PNG basename; resolved in events/{eventId}/templates/ then shared templates/ (and bundle fallback)"
         }
       },
       "additionalProperties": false

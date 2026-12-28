@@ -541,7 +541,7 @@ final class BoothViewModel {
     }
 
     func poseThumbnail(for pose: PoseDescriptor) -> UIImage? {
-        try? poseAssetLoader.image(for: pose)
+        poseAssetLoader.imageIfPresent(for: pose, eventId: activeManifest.eventId)
     }
 
     func stickerThumbnail(for sticker: StickerDescriptor) -> UIImage? {
@@ -549,11 +549,15 @@ final class BoothViewModel {
     }
 
     func templateThumbnail(for entry: TemplateCatalogEntry) -> UIImage? {
-        let layoutURL = BoothContentPaths.layoutFileURL(fileName: entry.layoutFileName)
+        guard let layoutURL = BoothContentPaths.layoutFileURL(
+            fileName: entry.layoutFileName,
+            eventId: activeManifest.eventId
+        ) else { return nil }
         guard let loaded = try? templateLoader.loadTemplate(from: layoutURL) else { return nil }
         return try? templateLoader.overlayImage(
             named: loaded.overlay.assetPath,
-            templatesDirectory: BoothContentPaths.templatesURL
+            templatesDirectory: layoutURL.deletingLastPathComponent(),
+            eventId: activeManifest.eventId
         )
     }
 
@@ -757,7 +761,14 @@ final class BoothViewModel {
             return
         }
 
-        let layoutURL = BoothContentPaths.layoutFileURL(fileName: entry.layoutFileName)
+        guard let layoutURL = BoothContentPaths.layoutFileURL(
+            fileName: entry.layoutFileName,
+            eventId: activeManifest.eventId
+        ) else {
+            lastErrorMessage = "Template layout not found: \(entry.layoutFileName)"
+            await cancelToIdle()
+            return
+        }
         do {
             let loaded = try templateLoader.loadTemplate(from: layoutURL)
             template = loaded
@@ -937,7 +948,10 @@ final class BoothViewModel {
 
         for (index, round) in session.completedRounds.enumerated() {
             guard let entry = activeManifest.templateCatalogEntry(id: round.templateCatalogId) else { continue }
-            let layoutURL = BoothContentPaths.layoutFileURL(fileName: entry.layoutFileName)
+            guard let layoutURL = BoothContentPaths.layoutFileURL(
+                fileName: entry.layoutFileName,
+                eventId: activeManifest.eventId
+            ) else { continue }
             guard let loadedTemplate = try? templateLoader.loadTemplate(from: layoutURL) else { continue }
             let label = round.displayLabel.isEmpty ? "Layout \(index + 1)" : round.displayLabel
             payloads.append(
@@ -1238,6 +1252,7 @@ final class BoothViewModel {
                 template: template,
                 slotImages: editedSlots,
                 templatesDirectory: templateLayoutURL ?? BoothContentPaths.templatesURL,
+                eventId: activeManifest.eventId,
                 stickerPlacements: placementsForRender,
                 stickerAssetsByCatalogId: stickerAssetsForCompositing()
             )

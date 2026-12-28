@@ -39,11 +39,18 @@ struct TemplateLoader: Sendable {
 
     func overlayImage(
         named assetPath: String,
-        templatesDirectory: URL?,
+        templatesDirectory: URL? = nil,
+        eventId: String? = nil,
         bundle: Bundle = .main
     ) throws -> UIImage {
+        let fileName = (assetPath as NSString).lastPathComponent
+        if let eventId {
+            let eventURL = BoothContentPaths.eventTemplatesURL(eventId: eventId).appendingPathComponent(fileName)
+            if let image = UIImage(contentsOfFile: eventURL.path) {
+                return image
+            }
+        }
         if let dir = templatesDirectory {
-            let fileName = (assetPath as NSString).lastPathComponent
             let diskURL = dir.appendingPathComponent(fileName)
             if let image = UIImage(contentsOfFile: diskURL.path) {
                 return image
