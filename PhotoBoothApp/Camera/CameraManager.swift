@@ -26,6 +26,10 @@ enum CameraManagerError: LocalizedError {
 final class CameraManager: NSObject {
     private(set) var isRunning = false
     private(set) var authorizationStatus: AVAuthorizationStatus = .notDetermined
+    /// Set when `startSession()` fails (shown in booth alert).
+    private(set) var lastStartDiagnostic: String?
+    /// True when Simulator has no capture device; synthetic preview + snapshot used for QA.
+    private(set) var usesSimulatorFallback = false
 
     let session = AVCaptureSession()
     private let photoOutput = AVCapturePhotoOutput()
@@ -38,7 +42,30 @@ final class CameraManager: NSObject {
 
     /// Device bound to the active session (for preview rotation coordinator).
     var previewDevice: AVCaptureDevice? { captureDevice }
+    /// Synced from live preview `RotationCoordinator` (correct horizon capture vs preview).
+    private(set) var horizonCaptureRotationAngle: CGFloat = 90
+    weak var rotationAngleProvider: (any CameraRotationAngleProviding)?
     private var photoContinuation: CheckedContinuation<UIImage, Error>?
+
+    func updateHorizonCaptureRotation(angle: CGFloat) {
+        horizonCaptureRotationAngle = angle
+        syncOutputRotationConnections()
+    }
+
+    func refreshCaptureRotationFromProvider() {
+        guard let provider = rotationAngleProvider else { return }
+        updateHorizonCaptureRotation(angle: provider.horizonLevelCaptureRotationAngle())
+    }
+
+    private func syncOutputRotationConnections() {
+        guard !usesSimulatorFallback, isRunning else { return }
+        if let conn = photoOutput.connection(with: .video) {
+            applyCurrentInterfaceRotation(to: conn)
+        }
+        if let conn = videoOutput.connection(with: .video) {
+            applyCurrentInterfaceRotation(to: conn)
+        }
+    }
 
     override init() {
         super.init()
@@ -60,9 +87,14 @@ final class CameraManager: NSObject {
         }
     }
 
-    func startSession() async {
-        guard await requestAccessIfNeeded() else { return }
-        guard !isRunning else { return }
+    @discardableResult
+    func startSession() async -> Bool {
+        lastStartDiagnostic = nil
+        guard await requestAccessIfNeeded() else {
+            lastStartDiagnostic = CameraManagerError.permissionDenied.localizedDescription
+            return false
+        }
+        if isRunning, session.isRunning { return true }
 
         session.beginConfiguration()
         session.sessionPreset = .photo
@@ -74,10 +106,18 @@ final class CameraManager: NSObject {
             session.removeOutput(output)
         }
 
-        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) else {
+        guard let device = Self.selectCaptureDevice() else {
             session.commitConfiguration()
-            return
+            #if targetEnvironment(simulator)
+            usesSimulatorFallback = true
+            isRunning = true
+            return true
+            #else
+            lastStartDiagnostic = CameraManagerError.noFrontCamera.localizedDescription
+            return false
+            #endif
         }
+        usesSimulatorFallback = false
         captureDevice = device
 
         do {
@@ -88,12 +128,17 @@ final class CameraManager: NSObject {
             session.addInput(input)
         } catch {
             session.commitConfiguration()
-            return
+            captureDevice = nil
+            lastStartDiagnostic = (error as? LocalizedError)?.errorDescription
+                ?? CameraManagerError.configurationFailed.localizedDescription
+            return false
         }
 
         guard session.canAddOutput(photoOutput) else {
             session.commitConfiguration()
-            return
+            captureDevice = nil
+            lastStartDiagnostic = CameraManagerError.configurationFailed.localizedDescription
+            return false
         }
         session.addOutput(photoOutput)
         if #available(iOS 17.0, *) {
@@ -102,6 +147,10 @@ final class CameraManager: NSObject {
             }
         } else {
             photoOutput.isHighResolutionCaptureEnabled = true
+        }
+
+        if let photoConn = photoOutput.connection(with: .video) {
+            applyCurrentInterfaceRotation(to: photoConn)
         }
 
         videoOutput.alwaysDiscardsLateVideoFrames = true
@@ -115,6 +164,7 @@ final class CameraManager: NSObject {
         if let connection = videoOutput.connection(with: .video) {
             connection.automaticallyAdjustsVideoMirroring = false
             connection.isVideoMirrored = false
+            applyCurrentInterfaceRotation(to: connection)
         }
 
         session.commitConfiguration()
@@ -123,11 +173,87 @@ final class CameraManager: NSObject {
         await Task.detached {
             captureSession.startRunning()
         }.value
-        isRunning = true
+        isRunning = session.isRunning
+        if !isRunning {
+            lastStartDiagnostic = CameraManagerError.configurationFailed.localizedDescription
+            captureDevice = nil
+            return false
+        }
+        return true
+    }
+
+    /// Front camera for booth; Simulator scans additional device types when front is missing.
+    private static func selectCaptureDevice() -> AVCaptureDevice? {
+        if let front = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) {
+            return front
+        }
+        #if targetEnvironment(simulator)
+        let deviceTypes: [AVCaptureDevice.DeviceType] = [
+            .builtInWideAngleCamera,
+            .continuityCamera,
+            .external,
+        ]
+        let discovery = AVCaptureDevice.DiscoverySession(
+            deviceTypes: deviceTypes,
+            mediaType: .video,
+            position: .unspecified
+        )
+        return discovery.devices.first
+        #else
+        return nil
+        #endif
+    }
+
+    /// Landscape-oriented test shot when Simulator has no camera hardware.
+    static func makeSimulatorSnapshot() -> UIImage {
+        let landscape = BoothInterfaceOrientation.isLandscape
+        let width: CGFloat = landscape ? 1920 : 1080
+        let height: CGFloat = landscape ? 1080 : 1920
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: width, height: height))
+        return renderer.image { ctx in
+            let colors: [UIColor] = [
+                UIColor(red: 0.2, green: 0.45, blue: 0.85, alpha: 1),
+                UIColor(red: 0.55, green: 0.25, blue: 0.72, alpha: 1),
+            ]
+            let gradient = CGGradient(
+                colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                colors: colors.map(\.cgColor) as CFArray,
+                locations: [0, 1]
+            )!
+            ctx.cgContext.drawLinearGradient(
+                gradient,
+                start: .zero,
+                end: CGPoint(x: width, y: height),
+                options: []
+            )
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.boldSystemFont(ofSize: landscape ? 56 : 44),
+                .foregroundColor: UIColor.white,
+            ]
+            let label = landscape ? "Simulator · landscape" : "Simulator · portrait"
+            let size = (label as NSString).size(withAttributes: attrs)
+            (label as NSString).draw(
+                at: CGPoint(x: (width - size.width) / 2, y: (height - size.height) / 2),
+                withAttributes: attrs
+            )
+        }
+    }
+
+    private func applyCurrentInterfaceRotation(to connection: AVCaptureConnection) {
+        let angle = horizonCaptureRotationAngle
+        if connection.isVideoRotationAngleSupported(angle) {
+            connection.videoRotationAngle = angle
+        }
     }
 
     func stopSession() async {
         guard isRunning else { return }
+        if usesSimulatorFallback {
+            usesSimulatorFallback = false
+            isRunning = false
+            onVideoSampleBuffer = nil
+            return
+        }
         onVideoSampleBuffer = nil
         let captureSession = session
         await Task.detached {
@@ -137,6 +263,7 @@ final class CameraManager: NSObject {
     }
 
     func lockExposureFocusWhiteBalance() async throws {
+        if usesSimulatorFallback { return }
         guard let device = captureDevice else { throw CameraManagerError.configurationFailed }
         try device.lockForConfiguration()
         defer { device.unlockForConfiguration() }
@@ -166,6 +293,14 @@ final class CameraManager: NSObject {
 
     func capturePhoto() async throws -> UIImage {
         guard isRunning else { throw CameraManagerError.notRunning }
+
+        refreshCaptureRotationFromProvider()
+
+        if usesSimulatorFallback {
+            return Self.makeSimulatorSnapshot()
+        }
+
+        syncOutputRotationConnections()
 
         return try await withCheckedThrowingContinuation { continuation in
             photoContinuation = continuation
@@ -210,7 +345,7 @@ extension CameraManager: AVCapturePhotoCaptureDelegate {
                 return
             }
             image = image.normalizedOrientation()
-            image = image.mirroredLikePreview()
+            image = image.correctedForActiveInterfaceOrientation()
             photoContinuation?.resume(returning: image)
             photoContinuation = nil
         }
@@ -227,14 +362,34 @@ private extension UIImage {
         }
     }
 
-    /// Match horizontally mirrored live preview (requirements §2 live mirror preview).
-    func mirroredLikePreview() -> UIImage {
+    /// When AVFoundation still delivers portrait pixels in landscape UI (or the reverse), rotate to match interface.
+    func correctedForActiveInterfaceOrientation() -> UIImage {
+        let label = BoothInterfaceOrientation.currentLabel()
+        let wantsLandscape = BoothInterfaceOrientation.isLandscape
+        let pixelsLandscape = size.width > size.height
+        guard wantsLandscape != pixelsLandscape else { return self }
+        let degrees: CGFloat
+        if wantsLandscape {
+            degrees = label == "landscapeLeft" ? -90 : 90
+        } else {
+            degrees = -90
+        }
+        return rotated(byDegrees: degrees) ?? self
+    }
+
+    func rotated(byDegrees degrees: CGFloat) -> UIImage? {
+        let radians = degrees * .pi / 180
+        let swapsAxes = abs(degrees.truncatingRemainder(dividingBy: 180)) > 0.1
+        let canvas = swapsAxes
+            ? CGSize(width: size.height, height: size.width)
+            : size
         let format = UIGraphicsImageRendererFormat()
         format.scale = scale
-        return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
-            ctx.cgContext.translateBy(x: size.width, y: 0)
-            ctx.cgContext.scaleBy(x: -1, y: 1)
-            draw(in: CGRect(origin: .zero, size: size))
+        return UIGraphicsImageRenderer(size: canvas, format: format).image { ctx in
+            let cg = ctx.cgContext
+            cg.translateBy(x: canvas.width / 2, y: canvas.height / 2)
+            cg.rotate(by: radians)
+            draw(in: CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height))
         }
     }
 }

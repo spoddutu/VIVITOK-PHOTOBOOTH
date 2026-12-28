@@ -8,6 +8,8 @@ struct VoiceParseContext: Equatable, Sendable {
     var setupStep: SessionSetupStep?
     var setupChoiceLabels: [String]
     var setupAliases: [String: String]
+    /// When true, review/edit voice maps to per-slot edit (adjust/filters/crop), not composite “looks good”.
+    var isEditingSlot: Bool = false
 
     static let defaultComplimentTags = [
         "Fun props!",
@@ -21,7 +23,8 @@ struct VoiceParseContext: Equatable, Sendable {
         complimentTags: defaultComplimentTags,
         setupStep: nil,
         setupChoiceLabels: [],
-        setupAliases: [:]
+        setupAliases: [:],
+        isEditingSlot: false
     )
 
     static func from(template: EventTemplate?, styles: [StyleDescriptor]) -> VoiceParseContext {
@@ -47,7 +50,8 @@ struct VoiceParseContext: Equatable, Sendable {
             complimentTags: VoiceParseContext.defaultComplimentTags,
             setupStep: nil,
             setupChoiceLabels: [],
-            setupAliases: [:]
+            setupAliases: [:],
+            isEditingSlot: false
         )
     }
 

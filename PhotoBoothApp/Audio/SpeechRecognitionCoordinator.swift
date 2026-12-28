@@ -98,10 +98,33 @@ final class SpeechRecognitionCoordinator: @unchecked Sendable {
         recognitionRequest = SFSpeechAudioBufferRecognitionRequest()
         recognitionRequest?.shouldReportPartialResults = true
 
-        let inputNode = audioEngine.inputNode
-        let format = inputNode.outputFormat(forBus: 0)
+        if audioEngine.isRunning {
+            audioEngine.stop()
+        }
+        audioEngine.reset()
+
+        var inputNode = audioEngine.inputNode
         inputNode.removeTap(onBus: 0)
-        inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
+        var resolvedFormat = inputNode.outputFormat(forBus: 0)
+
+        if resolvedFormat.sampleRate == 0 || resolvedFormat.channelCount == 0 {
+            // Simulator: prime hardware format after session is active.
+            audioEngine.prepare()
+            try? audioEngine.start()
+            audioEngine.stop()
+            audioEngine.reset()
+            inputNode = audioEngine.inputNode
+            inputNode.removeTap(onBus: 0)
+            resolvedFormat = inputNode.outputFormat(forBus: 0)
+        }
+
+        guard resolvedFormat.sampleRate > 0, resolvedFormat.channelCount > 0 else {
+            onAvailabilityChanged?(false)
+            recognitionRequest = nil
+            return
+        }
+
+        inputNode.installTap(onBus: 0, bufferSize: 1024, format: resolvedFormat) { [weak self] buffer, _ in
             self?.recognitionRequest?.append(buffer)
         }
 

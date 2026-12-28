@@ -17,11 +17,15 @@ python3 scripts/generate_xcodeproj.py
 ## Run on a physical iPad
 
 1. Connect the iPad via USB and trust the Mac.
-2. Build & Run (⌘R). Grant **Camera**, **Microphone**, and **Speech Recognition** when prompted.
-3. At attract, tap **Tap to Start** — a new `sessionId` (UUID) is created for the guest session.
-4. **Live capture:** mirrored preview, safe-frame guide, **Tap to Snap**; 3-second countdown lives under `capturing` (not a top-level state). Exposure, focus, and white balance lock before each still.
-5. Capture all four slots (sample 4-up template), then **Edit review:** tap a slot region to retake only that photo.
-6. **Looks Good** → **Print & Share** (silent AirPrint, session QR, background upload queue) → **Done** → **Feedback** → **Finish** returns to attract.
+2. In Xcode, set **Signing & Capabilities → Team** on the PhotoBoothApp target, then select your **iPad** as the run destination (not Simulator).
+3. Build & Run (⌘R). Grant **Camera**, **Microphone**, and **Speech Recognition** when prompted.
+4. Mount the iPad in the booth orientation (usually **landscape**). The app supports landscape and portrait; the live preview and captures follow device rotation.
+5. At attract, tap **Tap to Start** — a new `sessionId` (UUID) is created for the guest session.
+6. **Live capture:** mirrored preview, safe-frame guide, **Tap to Snap**; 3-second countdown lives under `capturing` (not a top-level state). Exposure, focus, and white balance lock before each still.
+7. Capture all slots for your template, then **Review:** select a slot to **Retake** or **Edit** (optional).
+8. **Looks Good** → **Print & Share** (silent AirPrint, session QR, background upload queue) → **Done** → **Feedback** → **Finish** returns to attract.
+
+Simulator uses a **placeholder camera** when no AVFoundation device exists; use a **physical iPad** for real camera, mirroring, and rotation behavior.
 
 ## Kiosk
 

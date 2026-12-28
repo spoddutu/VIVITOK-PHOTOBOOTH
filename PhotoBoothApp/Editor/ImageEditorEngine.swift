@@ -50,9 +50,18 @@ actor ImageEditorEngine {
         image: UIImage,
         adjustments: EditorAdjustments,
         styleId: String?,
-        applyAutoEnhance: Bool = false
+        applyAutoEnhance: Bool = false,
+        crop: EditorCropSettings = .identity,
+        slotAspectRatio: CGFloat? = nil
     ) async throws -> UIImage {
-        guard var ci = ciImage(from: image, maxPixel: nil) else {
+        var source = image
+        if let aspect = slotAspectRatio {
+            if let cropped = EditorCropMath.croppedImage(from: image, aspectRatio: aspect, crop: crop) {
+                source = cropped
+            }
+        }
+
+        guard var ci = ciImage(from: source, maxPixel: nil) else {
             throw ImageEditorError.invalidImage
         }
 

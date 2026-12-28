@@ -17,12 +17,12 @@ struct PhotoBoothApp: App {
     }
 }
 
-/// Kiosk stays portrait while Info.plist declares all iPad orientations (App Store requirement).
+/// Booth supports landscape (stand mount) and portrait; Info.plist lists all iPad orientations.
 final class BoothAppDelegate: NSObject, UIApplicationDelegate {
     func application(
         _ application: UIApplication,
         supportedInterfaceOrientationsFor window: UIWindow?
     ) -> UIInterfaceOrientationMask {
-        .portrait
+        [.portrait, .landscapeLeft, .landscapeRight]
     }
 }

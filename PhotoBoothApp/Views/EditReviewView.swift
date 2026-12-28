@@ -2,7 +2,28 @@ import SwiftUI
 
 struct EditReviewView: View {
     @Bindable var viewModel: BoothViewModel
-    @State private var styleThumbnails: [String: UIImage] = [:]
+
+    var body: some View {
+        switch viewModel.reviewPhase {
+        case .composite:
+            CompositeReviewView(viewModel: viewModel)
+        case .editingSlot:
+            SlotCameraStyleEditView(viewModel: viewModel)
+        }
+    }
+}
+
+// MARK: - Composite review (template preview, optional per-slot edit)
+
+private struct CompositeReviewView: View {
+    @Bindable var viewModel: BoothViewModel
+
+    private var canEditSelection: Bool {
+        if let template = viewModel.template, template.slots.count == 1 {
+            return true
+        }
+        return viewModel.selectedReviewSlotId != nil
+    }
 
     var body: some View {
         ZStack {
@@ -24,7 +45,7 @@ struct EditReviewView: View {
                             .scaledToFit()
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                             .overlay {
-                                slotTapOverlay(template: viewModel.template, composite: composite)
+                                slotSelectionOverlay(template: viewModel.template, composite: composite)
                             }
                             .padding(.horizontal, 16)
                             .shadow(radius: 12)
@@ -43,29 +64,17 @@ struct EditReviewView: View {
                         .foregroundStyle(.white)
                 }
 
-                Text("Tap any photo area to retake that shot")
-                    .font(.footnote)
-                    .foregroundStyle(.white.opacity(0.7))
-
-                stylePillStrip
-
-                adjustmentControls
+                selectionHint
 
                 actionRow
             }
             .padding(.vertical, 20)
         }
-        .task(id: viewModel.captureSession?.sessionId) {
-            await loadStyleThumbnails()
-        }
-        .onChange(of: viewModel.editorSnapshot.styleId) { _, _ in
-            Task { await loadStyleThumbnails() }
-        }
     }
 
     private var headerRow: some View {
         HStack {
-            Text("Edit your photos")
+            Text("Review your photos")
                 .font(.title.weight(.bold))
                 .foregroundStyle(.white)
             Spacer()
@@ -85,101 +94,50 @@ struct EditReviewView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background((warn ? Color.orange : Color.white).opacity(0.2), in: Capsule())
-            .accessibilityLabel(warn ? "Review ending in \(seconds) seconds" : "\(seconds) seconds remaining")
     }
 
-    private var stylePillStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
-                ForEach(viewModel.availableStyles) { style in
-                    StylePillButton(
-                        style: style,
-                        thumbnail: styleThumbnails[style.id],
-                        isSelected: viewModel.editorSnapshot.styleId == style.id
-                    ) {
-                        viewModel.selectStyle(id: style.id)
-                    }
-                }
+    private var selectionHint: some View {
+        Group {
+            if let template = viewModel.template, template.slots.count > 1 {
+                Text("Tap a photo to select it, then Edit or Retake.")
+            } else {
+                Text("Edit your photo or tap Looks Good when you're ready.")
             }
-            .padding(.horizontal, 24)
         }
-        .frame(height: 104)
-    }
-
-    private var adjustmentControls: some View {
-        VStack(spacing: 10) {
-            EditorSliderRow(
-                title: "Brightness",
-                value: viewModel.editorSnapshot.adjustments.brightness,
-                onEditingChanged: { editing in
-                    viewModel.isEditorSliderDragging = editing
-                    if editing { viewModel.beginEditorAdjustmentDrag() }
-                },
-                onChange: { viewModel.updateEditorAdjustment(\.brightness, value: $0) }
-            )
-            EditorSliderRow(
-                title: "Exposure",
-                value: viewModel.editorSnapshot.adjustments.exposure,
-                onEditingChanged: { editing in
-                    viewModel.isEditorSliderDragging = editing
-                    if editing { viewModel.beginEditorAdjustmentDrag() }
-                },
-                onChange: { viewModel.updateEditorAdjustment(\.exposure, value: $0) }
-            )
-            EditorSliderRow(
-                title: "Contrast",
-                value: viewModel.editorSnapshot.adjustments.contrast,
-                onEditingChanged: { editing in
-                    viewModel.isEditorSliderDragging = editing
-                    if editing { viewModel.beginEditorAdjustmentDrag() }
-                },
-                onChange: { viewModel.updateEditorAdjustment(\.contrast, value: $0) }
-            )
-            EditorSliderRow(
-                title: "Warmth",
-                value: viewModel.editorSnapshot.adjustments.warmth,
-                onEditingChanged: { editing in
-                    viewModel.isEditorSliderDragging = editing
-                    if editing { viewModel.beginEditorAdjustmentDrag() }
-                },
-                onChange: { viewModel.updateEditorAdjustment(\.warmth, value: $0) }
-            )
-            EditorSliderRow(
-                title: "Vignette",
-                value: viewModel.editorSnapshot.adjustments.vignette,
-                range: 0 ... 1,
-                onEditingChanged: { editing in
-                    viewModel.isEditorSliderDragging = editing
-                    if editing { viewModel.beginEditorAdjustmentDrag() }
-                },
-                onChange: { viewModel.updateEditorAdjustment(\.vignette, value: $0) }
-            )
-        }
+        .font(.footnote)
+        .foregroundStyle(.white.opacity(0.7))
+        .multilineTextAlignment(.center)
         .padding(.horizontal, 24)
     }
 
     private var actionRow: some View {
-        HStack(spacing: 16) {
-            Button {
-                viewModel.autoEnhance()
-            } label: {
-                Label("Auto", systemImage: "wand.and.stars")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
+        HStack(spacing: 12) {
+            if let template = viewModel.template {
+                Button {
+                    let slotId = viewModel.selectedReviewSlotId ?? template.orderedSlotIds.first
+                    if let slotId {
+                        viewModel.retake(slotId: slotId)
+                    }
+                } label: {
+                    Label("Retake", systemImage: "arrow.counterclockwise")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                }
+                .buttonStyle(EditorSecondaryButtonStyle())
+                .disabled(template.slots.count > 1 && viewModel.selectedReviewSlotId == nil)
             }
-            .buttonStyle(EditorSecondaryButtonStyle())
 
             Button {
-                viewModel.undoEditor()
+                viewModel.beginEditingSelectedSlot()
             } label: {
-                Label("Undo", systemImage: "arrow.uturn.backward")
+                Label("Edit", systemImage: "slider.horizontal.3")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
             }
             .buttonStyle(EditorSecondaryButtonStyle())
-            .disabled(!viewModel.canUndoEditor)
+            .disabled(!canEditSelection)
 
             Button {
                 viewModel.looksGood()
@@ -195,18 +153,8 @@ struct EditReviewView: View {
         .padding(.horizontal, 24)
     }
 
-    private func loadStyleThumbnails() async {
-        var loaded: [String: UIImage] = [:]
-        for style in viewModel.availableStyles {
-            if let thumb = await viewModel.thumbnailForStyle(style) {
-                loaded[style.id] = thumb
-            }
-        }
-        styleThumbnails = loaded
-    }
-
     @ViewBuilder
-    private func slotTapOverlay(template: EventTemplate?, composite: UIImage) -> some View {
+    private func slotSelectionOverlay(template: EventTemplate?, composite: UIImage) -> some View {
         if let template {
             GeometryReader { geo in
                 let scaleX = geo.size.width / CGFloat(template.canvas.widthPx)
@@ -219,23 +167,30 @@ struct EditReviewView: View {
                         width: slot.width * scaleX,
                         height: slot.height * scaleY
                     )
-                    Color.clear
-                        .contentShape(Rectangle())
+                    let selected = viewModel.selectedReviewSlotId == slot.id
+                    RoundedRectangle(cornerRadius: 4)
+                        .strokeBorder(selected ? Color.yellow : Color.clear, lineWidth: 3)
                         .frame(width: rect.width, height: rect.height)
                         .position(x: rect.midX, y: rect.midY)
-                        .onTapGesture {
-                            viewModel.retake(slotId: slot.id)
+                        .overlay {
+                            Color.clear
+                                .contentShape(Rectangle())
+                                .frame(width: rect.width, height: rect.height)
+                                .position(x: rect.midX, y: rect.midY)
+                                .onTapGesture {
+                                    viewModel.selectReviewSlot(slot.id)
+                                }
+                                .accessibilityLabel("Select photo \(slot.id)")
                         }
-                        .accessibilityLabel("Retake \(slot.id)")
                 }
             }
         }
     }
 }
 
-// MARK: - Controls
+// MARK: - Shared editor styles
 
-private struct StylePillButton: View {
+struct StylePillButton: View {
     let style: StyleDescriptor
     let thumbnail: UIImage?
     let isSelected: Bool
@@ -270,11 +225,10 @@ private struct StylePillButton: View {
         }
         .buttonStyle(.plain)
         .disabled(!style.isAvailable && !style.isCloud)
-        .accessibilityHint(style.isAvailable ? style.displayName : "Coming soon")
     }
 }
 
-private struct EditorSliderRow: View {
+struct EditorSliderRow: View {
     let title: String
     let value: Double
     var range: ClosedRange<Double> = -1 ... 1
@@ -300,7 +254,7 @@ private struct EditorSliderRow: View {
     }
 }
 
-private struct EditorPrimaryButtonStyle: ButtonStyle {
+struct EditorPrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(Color(red: 0.12, green: 0.05, blue: 0.22))
@@ -308,7 +262,7 @@ private struct EditorPrimaryButtonStyle: ButtonStyle {
     }
 }
 
-private struct EditorSecondaryButtonStyle: ButtonStyle {
+struct EditorSecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(.white)

@@ -98,7 +98,8 @@ actor TemplateCompositor {
             draw = CGRect(x: -w / 2, y: -rect.height / 2, width: w, height: rect.height)
         }
         context.clip(to: CGRect(x: -rect.width / 2, y: -rect.height / 2, width: rect.width, height: rect.height))
-        context.draw(cgImage, in: draw)
+        let uiPhoto = UIImage(cgImage: cgImage, scale: 1, orientation: .up)
+        uiPhoto.draw(in: draw)
         context.restoreGState()
     }
 }

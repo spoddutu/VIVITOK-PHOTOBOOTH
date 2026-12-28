@@ -84,10 +84,12 @@
 
 ### E. Review, retake & on-device editing
 
-- **Per-frame retake:** Tap any slot in a multi-shot layout to re-shoot that frame only.
-- **Manual adjustments:** Non-destructive Core Image sliders/toggles — brightness, exposure, contrast, warmth, vignette, crop/re-center.
+- **Composite review first:** After all slots are captured, show the full template composite. Editing is **optional** — guest taps **Edit** (per selected slot) or **Looks Good** to continue without changes.
+- **Per-frame retake:** Select a slot on the composite, then **Retake** to re-shoot that frame only.
+- **Per-slot edit (Camera-style UI):** Full-bleed photo with **Adjust** / **Filters** / **Crop** tools, **Cancel** / **Done** — edits are stored per slot and applied when compositing.
+- **Manual adjustments:** Non-destructive Core Image sliders/toggles — brightness, exposure, contrast, warmth, vignette; **crop/re-center** (pinch zoom + drag) locked to slot aspect ratio.
 - **Auto Enhance:** One-tap `CIImage.autoAdjustmentFilters()` for ring-light shots.
-- **Session timeout:** Configurable review/edit timer (e.g. 30–45 s) with countdown warning.
+- **Session timeout:** Configurable review/edit timer (e.g. 30–45 s) with countdown warning (composite review and per-slot edit).
 
 ### F. On-device filters & artistic styles (cloud AI deferred)
 

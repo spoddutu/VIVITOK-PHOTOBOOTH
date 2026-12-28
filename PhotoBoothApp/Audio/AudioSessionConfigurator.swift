@@ -28,6 +28,8 @@ enum AudioSessionConfigurator {
             mode: .voiceChat,
             options: [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP]
         )
+        try session.setPreferredSampleRate(44_100)
+        try session.setPreferredIOBufferDuration(0.01)
         try session.setActive(true, options: .notifyOthersOnDeactivation)
         try preferExternalUSBInputOnBackgroundQueue()
     }

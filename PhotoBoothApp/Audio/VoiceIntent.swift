@@ -8,6 +8,9 @@ enum VoiceIntent: Equatable, Sendable {
     case cancel
     case retake(slotNumber: Int)
     case looksGood
+    case beginEdit
+    case commitSlotEdit
+    case cancelSlotEdit
     case selectStyle(id: String)
     case autoEnhance
     case undo

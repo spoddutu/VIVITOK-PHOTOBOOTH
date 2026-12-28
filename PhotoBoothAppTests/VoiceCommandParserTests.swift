@@ -63,6 +63,26 @@ final class VoiceCommandParserTests: XCTestCase {
         )
     }
 
+    func testBeginEditOnCompositeReview() {
+        XCTAssertEqual(
+            parser.parse(text: "edit", state: .reviewEdit, context: context),
+            .beginEdit
+        )
+    }
+
+    func testCommitSlotEditWhileEditing() {
+        var editing = context
+        editing.isEditingSlot = true
+        XCTAssertEqual(
+            parser.parse(text: "done editing", state: .reviewEdit, context: editing),
+            .commitSlotEdit
+        )
+        XCTAssertEqual(
+            parser.parse(text: "cancel", state: .reviewEdit, context: editing),
+            .cancelSlotEdit
+        )
+    }
+
     func testStyleAlias() {
         XCTAssertEqual(
             parser.parse(text: "black and white", state: .reviewEdit, context: context),

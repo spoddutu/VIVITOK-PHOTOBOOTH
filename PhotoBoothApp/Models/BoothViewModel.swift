@@ -27,7 +27,14 @@ final class BoothViewModel {
 
     // MARK: - Editor (Phase 2)
 
+    private(set) var reviewPhase: EditReviewPhase = .composite
+    private(set) var selectedReviewSlotId: String?
+    /// Committed per-slot edits applied when compositing.
+    private(set) var slotEditorSnapshots: [String: EditorSnapshot] = [:]
+    /// Working snapshot while `reviewPhase` is `.editingSlot`.
     private(set) var editorSnapshot: EditorSnapshot = .initial
+    private(set) var slotEditPreview: UIImage?
+    private(set) var isRebuildingSlotPreview = false
     private(set) var availableStyles: [StyleDescriptor] = []
     private(set) var reviewSecondsRemaining: Int?
     private(set) var feedbackSecondsRemaining: Int?
@@ -89,6 +96,7 @@ final class BoothViewModel {
     private let sessionUploader: SessionUploader
 
     private var editorUndoStack: [EditorSnapshot] = []
+    private var slotPreviewRebuildTask: Task<Void, Never>?
     private var countdownTask: Task<Void, Never>?
     private var reviewTimerTask: Task<Void, Never>?
     private var feedbackTimerTask: Task<Void, Never>?
@@ -208,6 +216,9 @@ final class BoothViewModel {
 
     private func voiceParseContext() -> VoiceParseContext {
         var base = VoiceParseContext.from(template: template, styles: availableStyles)
+        if state == .reviewEdit, case .editingSlot = reviewPhase {
+            base.isEditingSlot = true
+        }
         if case .sessionSetup(let step) = state {
             base.setupStep = step
             base.setupChoiceLabels = setupChoices.map(\.displayTitle)
@@ -254,6 +265,22 @@ final class BoothViewModel {
             }
         }
 
+        if state == .reviewEdit, case .editingSlot = reviewPhase {
+            switch intent {
+            case .looksGood, .beginEdit, .retake:
+                return
+            default:
+                break
+            }
+        } else if state == .reviewEdit {
+            switch intent {
+            case .commitSlotEdit, .cancelSlotEdit, .selectStyle, .autoEnhance, .undo:
+                return
+            default:
+                break
+            }
+        }
+
         switch intent {
         case .selectSetupChoice(let choiceId):
             guard let choice = setupChoices.first(where: { $0.id == choiceId }) else { return }
@@ -268,6 +295,12 @@ final class BoothViewModel {
             retakeFromVoice(slotNumber: slotNumber)
         case .looksGood:
             looksGood()
+        case .beginEdit:
+            beginEditingSelectedSlot()
+        case .commitSlotEdit:
+            commitSlotEdit()
+        case .cancelSlotEdit:
+            cancelSlotEdit()
         case .selectStyle(let id):
             selectStyle(id: id)
         case .autoEnhance:
@@ -573,7 +606,12 @@ final class BoothViewModel {
             return
         }
 
-        await camera.startSession()
+        let cameraOK = await camera.startSession()
+        guard cameraOK else {
+            lastErrorMessage = camera.lastStartDiagnostic ?? CameraManagerError.configurationFailed.localizedDescription
+            await cancelToIdle()
+            return
+        }
         cameraSessionStarted = true
         if let hint = selectedPoseDescriptor?.ttsHint {
             voiceSession.speakGuestHint(hint)
@@ -596,11 +634,56 @@ final class BoothViewModel {
         state = .idle
     }
 
+    func selectReviewSlot(_ slotId: String) {
+        guard state == .reviewEdit, reviewPhase == .composite, let template,
+              template.slots.contains(where: { $0.id == slotId }) else { return }
+        selectedReviewSlotId = slotId
+    }
+
+    func beginEditingSelectedSlot() {
+        guard state == .reviewEdit, reviewPhase == .composite else { return }
+        if let selectedReviewSlotId {
+            beginEditing(slotId: selectedReviewSlotId)
+        } else if let template, let first = template.orderedSlotIds.first {
+            beginEditing(slotId: first)
+        }
+    }
+
+    func beginEditing(slotId: String) {
+        guard state == .reviewEdit, reviewPhase == .composite, let template,
+              template.slots.contains(where: { $0.id == slotId }) else { return }
+        selectedReviewSlotId = slotId
+        reviewPhase = .editingSlot(slotId: slotId)
+        editorSnapshot = slotEditorSnapshots[slotId] ?? .initial
+        editorUndoStack.removeAll()
+        slotEditPreview = nil
+        Task { await rebuildSlotPreview(slotId: slotId) }
+    }
+
+    func commitSlotEdit() {
+        guard state == .reviewEdit, case .editingSlot(let slotId) = reviewPhase else { return }
+        slotEditorSnapshots[slotId] = editorSnapshot
+        reviewPhase = .composite
+        editorUndoStack.removeAll()
+        slotEditPreview = nil
+        Task { await rebuildComposite() }
+    }
+
+    func cancelSlotEdit() {
+        guard state == .reviewEdit, case .editingSlot = reviewPhase else { return }
+        reviewPhase = .composite
+        editorSnapshot = .initial
+        editorUndoStack.removeAll()
+        slotEditPreview = nil
+        slotPreviewRebuildTask?.cancel()
+    }
+
     func retake(slotId: String) {
-        guard state == .reviewEdit, let template,
+        guard state == .reviewEdit, reviewPhase == .composite, let template,
               template.slots.contains(where: { $0.id == slotId }) else { return }
         stopReviewTimer()
         retakeSlotId = slotId
+        slotEditorSnapshots.removeValue(forKey: slotId)
         if let index = template.orderedSlotIds.firstIndex(of: slotId) {
             currentSlotIndex = index
         }
@@ -610,7 +693,7 @@ final class BoothViewModel {
     }
 
     func looksGood() {
-        guard state == .reviewEdit else { return }
+        guard state == .reviewEdit, reviewPhase == .composite else { return }
         stopReviewTimer()
         retakeSlotId = nil
         state = .printShare
@@ -631,17 +714,7 @@ final class BoothViewModel {
         var editedSlots: [String: UIImage] = [:]
         for slotId in template.orderedSlotIds {
             guard let raw = session.image(forSlot: slotId) else { continue }
-            do {
-                let edited = try await editor.renderEditedSlot(
-                    image: raw,
-                    adjustments: editorSnapshot.adjustments,
-                    styleId: editorSnapshot.styleId,
-                    applyAutoEnhance: editorSnapshot.autoEnhanceEnabled
-                )
-                editedSlots[slotId] = edited
-            } catch {
-                editedSlots[slotId] = raw
-            }
+            editedSlots[slotId] = await renderSlotImage(slotId: slotId, raw: raw)
         }
 
         let config = ObjectStorageConfig.loadFromBundle()
@@ -715,7 +788,7 @@ final class BoothViewModel {
     // MARK: - Editor intents
 
     func selectStyle(id: String) {
-        guard state == .reviewEdit else { return }
+        guard state == .reviewEdit, case .editingSlot = reviewPhase else { return }
         guard let style = availableStyles.first(where: { $0.id == id }) else { return }
         if !style.isAvailable {
             lastErrorMessage = "Coming soon"
@@ -723,41 +796,126 @@ final class BoothViewModel {
         }
         pushEditorUndo()
         editorSnapshot.styleId = id
-        scheduleCompositeRebuild()
+        scheduleSlotPreviewRebuild()
     }
 
     func updateEditorAdjustment(_ keyPath: WritableKeyPath<EditorAdjustments, Double>, value: Double) {
-        guard state == .reviewEdit else { return }
+        guard state == .reviewEdit, case .editingSlot = reviewPhase else { return }
         editorSnapshot.adjustments[keyPath: keyPath] = value
-        scheduleCompositeRebuild(debounced: true)
+        scheduleSlotPreviewRebuild(debounced: true)
     }
 
     func beginEditorAdjustmentDrag() {
-        guard state == .reviewEdit else { return }
+        guard state == .reviewEdit, case .editingSlot = reviewPhase else { return }
         pushEditorUndo()
+    }
+
+    func updateEditorCrop(zoom: Double? = nil, offsetX: Double? = nil, offsetY: Double? = nil) {
+        guard state == .reviewEdit, case .editingSlot = reviewPhase else { return }
+        if let zoom {
+            editorSnapshot.crop.zoom = min(max(zoom, 1), 4)
+        }
+        if let offsetX {
+            editorSnapshot.crop.offsetX = min(max(offsetX, -1), 1)
+        }
+        if let offsetY {
+            editorSnapshot.crop.offsetY = min(max(offsetY, -1), 1)
+        }
+        scheduleSlotPreviewRebuild(debounced: true)
+    }
+
+    func beginCropGesture() {
+        guard state == .reviewEdit, case .editingSlot = reviewPhase else { return }
+        pushEditorUndo()
+    }
+
+    func resetSlotCrop() {
+        guard state == .reviewEdit, case .editingSlot = reviewPhase else { return }
+        pushEditorUndo()
+        editorSnapshot.crop = .identity
+        scheduleSlotPreviewRebuild()
     }
 
     func autoEnhance() {
-        guard state == .reviewEdit else { return }
+        guard state == .reviewEdit, case .editingSlot = reviewPhase else { return }
         pushEditorUndo()
         editorSnapshot.autoEnhanceEnabled = true
-        scheduleCompositeRebuild()
+        scheduleSlotPreviewRebuild()
     }
 
     func undoEditor() {
-        guard state == .reviewEdit, let previous = editorUndoStack.popLast() else { return }
+        guard state == .reviewEdit, case .editingSlot = reviewPhase,
+              let previous = editorUndoStack.popLast() else { return }
         editorSnapshot = previous
-        scheduleCompositeRebuild()
+        scheduleSlotPreviewRebuild()
     }
 
     func thumbnailForStyle(_ style: StyleDescriptor) async -> UIImage? {
         guard let session = captureSession,
-              let template,
-              let firstSlot = template.orderedSlotIds.first,
-              let sample = session.image(forSlot: firstSlot) else {
+              case .editingSlot(let slotId) = reviewPhase,
+              let sample = session.image(forSlot: slotId) else {
             return nil
         }
         return await editor.styleThumbnail(source: sample, style: style)
+    }
+
+    func slotAspectRatio(for slotId: String) -> CGFloat? {
+        guard let slot = template?.slots.first(where: { $0.id == slotId }) else { return nil }
+        guard slot.height > 0 else { return nil }
+        return CGFloat(slot.width / slot.height)
+    }
+
+    private func snapshot(for slotId: String) -> EditorSnapshot {
+        slotEditorSnapshots[slotId] ?? .initial
+    }
+
+    private func renderSlotImage(slotId: String, raw: UIImage) async -> UIImage {
+        let snap = snapshot(for: slotId)
+        let aspect = slotAspectRatio(for: slotId)
+        do {
+            return try await editor.renderEditedSlot(
+                image: raw,
+                adjustments: snap.adjustments,
+                styleId: snap.styleId,
+                applyAutoEnhance: snap.autoEnhanceEnabled,
+                crop: snap.crop,
+                slotAspectRatio: aspect
+            )
+        } catch {
+            return raw
+        }
+    }
+
+    private func rebuildSlotPreview(slotId: String) async {
+        guard let session = captureSession else { return }
+        guard let raw = session.image(forSlot: slotId) else { return }
+        isRebuildingSlotPreview = true
+        defer { isRebuildingSlotPreview = false }
+        let aspect = slotAspectRatio(for: slotId)
+        do {
+            slotEditPreview = try await editor.renderEditedSlot(
+                image: raw,
+                adjustments: editorSnapshot.adjustments,
+                styleId: editorSnapshot.styleId,
+                applyAutoEnhance: editorSnapshot.autoEnhanceEnabled,
+                crop: editorSnapshot.crop,
+                slotAspectRatio: aspect
+            )
+        } catch {
+            slotEditPreview = raw
+        }
+    }
+
+    private func scheduleSlotPreviewRebuild(debounced: Bool = false) {
+        guard case .editingSlot(let slotId) = reviewPhase else { return }
+        slotPreviewRebuildTask?.cancel()
+        slotPreviewRebuildTask = Task { [weak self] in
+            if debounced {
+                try? await Task.sleep(for: .milliseconds(80))
+            }
+            guard !Task.isCancelled else { return }
+            await self?.rebuildSlotPreview(slotId: slotId)
+        }
     }
 
     // MARK: - Capture flow
@@ -801,6 +959,7 @@ final class BoothViewModel {
         let slotId = retakeSlotId ?? template.orderedSlotIds[currentSlotIndex]
         session.setImage(image, forSlot: slotId)
         captureSession = session
+        slotEditorSnapshots.removeValue(forKey: slotId)
         let wasRetake = retakeSlotId != nil
         retakeSlotId = nil
 
@@ -819,6 +978,8 @@ final class BoothViewModel {
     }
 
     private func enterReviewEdit() async {
+        reviewPhase = .composite
+        selectedReviewSlotId = template?.orderedSlotIds.first
         await rebuildComposite()
         state = .reviewEdit
         startReviewTimer()
@@ -832,17 +993,7 @@ final class BoothViewModel {
         var editedSlots: [String: UIImage] = [:]
         for slotId in template.orderedSlotIds {
             guard let raw = session.image(forSlot: slotId) else { continue }
-            do {
-                let edited = try await editor.renderEditedSlot(
-                    image: raw,
-                    adjustments: editorSnapshot.adjustments,
-                    styleId: editorSnapshot.styleId,
-                    applyAutoEnhance: editorSnapshot.autoEnhanceEnabled
-                )
-                editedSlots[slotId] = edited
-            } catch {
-                editedSlots[slotId] = raw
-            }
+            editedSlots[slotId] = await renderSlotImage(slotId: slotId, raw: raw)
         }
 
         do {
@@ -876,9 +1027,14 @@ final class BoothViewModel {
     }
 
     private func resetEditorState() {
+        reviewPhase = .composite
+        selectedReviewSlotId = nil
+        slotEditorSnapshots.removeAll()
         editorSnapshot = .initial
         editorUndoStack.removeAll()
+        slotEditPreview = nil
         compositeRebuildTask?.cancel()
+        slotPreviewRebuildTask?.cancel()
     }
 
     private func startReviewTimer() {

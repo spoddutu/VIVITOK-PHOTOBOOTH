@@ -5,11 +5,25 @@ struct LiveCaptureView: View {
 
     var body: some View {
         ZStack {
-            CameraPreviewView(
-                session: viewModel.camera.session,
-                captureDevice: viewModel.camera.previewDevice
-            )
-                .ignoresSafeArea()
+            Group {
+                if viewModel.camera.usesSimulatorFallback {
+                    SimulatorCameraPlaceholderView()
+                } else {
+                    CameraPreviewView(
+                        session: viewModel.camera.session,
+                        captureDevice: viewModel.camera.previewDevice,
+                        camera: viewModel.camera,
+                        onHorizonCaptureRotation: { angle in
+                            viewModel.camera.updateHorizonCaptureRotation(angle: angle)
+                        }
+                    )
+                }
+            }
+            .ignoresSafeArea()
+            .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
+                viewModel.camera.refreshCaptureRotationFromProvider()
+                NotificationCenter.default.post(name: .boothInterfaceOrientationDidChange, object: nil)
+            }
 
             SafeFrameGuide()
 

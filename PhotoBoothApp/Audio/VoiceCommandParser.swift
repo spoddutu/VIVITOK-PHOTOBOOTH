@@ -57,10 +57,32 @@ struct VoiceCommandParser: Sendable {
     }
 
     private func parseReviewEdit(_ phrase: String, context: VoiceParseContext) -> VoiceIntent {
+        if context.isEditingSlot {
+            if matches(phrase, any: ["done editing", "done", "apply", "save"]) {
+                return .commitSlotEdit
+            }
+            if matches(phrase, any: ["cancel", "discard", "never mind", "nevermind"]) {
+                return .cancelSlotEdit
+            }
+            if matches(phrase, any: ["auto enhance", "autoenhance", "enhance", "auto fix"]) {
+                return .autoEnhance
+            }
+            if matches(phrase, any: ["undo"]) {
+                return .undo
+            }
+            if let styleId = matchStyle(phrase, context: context) {
+                return .selectStyle(id: styleId)
+            }
+            return .none
+        }
+
         if let slot = retakeSlotNumber(from: phrase) {
             return .retake(slotNumber: slot)
         }
-        if matches(phrase, any: ["looks good", "look good", "next", "continue", "done editing"]) {
+        if matches(phrase, any: ["edit", "edit photo", "adjust photo"]) {
+            return .beginEdit
+        }
+        if matches(phrase, any: ["looks good", "look good", "next", "continue"]) {
             return .looksGood
         }
         if matches(phrase, any: ["auto enhance", "autoenhance", "enhance", "auto fix"]) {
