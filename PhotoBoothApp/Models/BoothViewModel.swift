@@ -43,6 +43,12 @@ final class BoothViewModel {
     private(set) var isRebuildingComposite = false
     private(set) var reviewSummary = ReviewSummary(reviewCount: 0, averageRating: 0, tagCounts: [:])
 
+    // MARK: - Full-composite stickers
+
+    private(set) var roundStickerPlacements: [StickerPlacement] = []
+    private(set) var isStickerDecorating = false
+    private(set) var selectedStickerInstanceId: UUID?
+
     // MARK: - Print & share (Phase 5)
 
     var printCopies = 1
@@ -80,6 +86,23 @@ final class BoothViewModel {
     var voiceFeedbackTags: Set<String> = []
 
     var canUndoEditor: Bool { !editorUndoStack.isEmpty }
+    var canUndoStickers: Bool { !stickerUndoStack.isEmpty }
+
+    var stickersFeatureEnabled: Bool {
+        !manifestLoader.availableStickers(manifest: activeManifest).isEmpty
+    }
+
+    var availableStickers: [StickerDescriptor] {
+        manifestLoader.availableStickers(manifest: activeManifest)
+    }
+
+    var effectiveMaxStickersPerRound: Int {
+        max(1, activeManifest.maxStickersPerRound ?? EventManifest.defaultMaxStickersPerRound)
+    }
+
+    var canAddMoreStickers: Bool {
+        roundStickerPlacements.count < effectiveMaxStickersPerRound
+    }
     var showsReviewTimeoutWarning: Bool {
         guard let reviewSecondsRemaining else { return false }
         return reviewSecondsRemaining <= KioskSettings.reviewEditWarningThresholdSeconds
@@ -91,6 +114,7 @@ final class BoothViewModel {
     private let templateLoader = TemplateLoader()
     private let manifestLoader = EventManifestLoader()
     private let poseAssetLoader = PoseAssetLoader()
+    private let stickerAssetLoader = StickerAssetLoader()
     private let compositor = TemplateCompositor()
     private let editor = ImageEditorEngine()
     private let visionMonitor = VisionCaptureMonitor()
@@ -98,6 +122,7 @@ final class BoothViewModel {
     private let sessionUploader: SessionUploader
 
     private var editorUndoStack: [EditorSnapshot] = []
+    private var stickerUndoStack: [[StickerPlacement]] = []
     private var slotPreviewRebuildTask: Task<Void, Never>?
     private var countdownTask: Task<Void, Never>?
     private var reviewTimerTask: Task<Void, Never>?
@@ -506,6 +531,10 @@ final class BoothViewModel {
             lines.append("  \(mode.guestDisplayName): \(count) template(s)")
         }
         lines.append("Poses: \(activeManifest.poses.count)")
+        let stickerCount = manifestLoader.availableStickers(manifest: activeManifest).count
+        lines.append(
+            "Stickers: \(activeManifest.stickersEnabled ? "\(stickerCount) configured" : "disabled")"
+        )
         lines.append("Print: \(activeManifest.printEnabled ? "enabled" : "QR only")")
         lines.append("Max prints/session: \(activeManifest.maxPrintsPerSession ?? KioskSettings.maxPrintsPerSession)")
         return lines
@@ -513,6 +542,19 @@ final class BoothViewModel {
 
     func poseThumbnail(for pose: PoseDescriptor) -> UIImage? {
         try? poseAssetLoader.image(for: pose)
+    }
+
+    func stickerThumbnail(for sticker: StickerDescriptor) -> UIImage? {
+        stickerAssetLoader.imageIfPresent(for: sticker, eventId: activeManifest.eventId)
+    }
+
+    func templateThumbnail(for entry: TemplateCatalogEntry) -> UIImage? {
+        let layoutURL = BoothContentPaths.layoutFileURL(fileName: entry.layoutFileName)
+        guard let loaded = try? templateLoader.loadTemplate(from: layoutURL) else { return nil }
+        return try? templateLoader.overlayImage(
+            named: loaded.overlay.assetPath,
+            templatesDirectory: BoothContentPaths.templatesURL
+        )
     }
 
     private static func fallbackManifest() -> EventManifest {
@@ -670,7 +712,7 @@ final class BoothViewModel {
                 continue
             }
 
-            if choices.count == 1, let sole = choices.first {
+            if choices.count == 1, currentStep != .template, let sole = choices.first {
                 applySetupChoice(sole)
                 index += 1
                 continue
@@ -772,6 +814,8 @@ final class BoothViewModel {
     func beginEditing(slotId: String) {
         guard state == .reviewEdit, reviewPhase == .composite, let template,
               template.slots.contains(where: { $0.id == slotId }) else { return }
+        isStickerDecorating = false
+        selectedStickerInstanceId = nil
         selectedReviewSlotId = slotId
         reviewPhase = .editingSlot(slotId: slotId)
         editorSnapshot = slotEditorSnapshots[slotId] ?? .initial
@@ -801,6 +845,8 @@ final class BoothViewModel {
     func retake(slotId: String) {
         guard state == .reviewEdit, reviewPhase == .composite, let template,
               template.slots.contains(where: { $0.id == slotId }) else { return }
+        isStickerDecorating = false
+        selectedStickerInstanceId = nil
         stopReviewTimer()
         retakeSlotId = slotId
         slotEditorSnapshots.removeValue(forKey: slotId)
@@ -816,10 +862,13 @@ final class BoothViewModel {
         guard state == .reviewEdit, reviewPhase == .composite else { return }
         stopReviewTimer()
         retakeSlotId = nil
+        isStickerDecorating = false
+        selectedStickerInstanceId = nil
         Task { await commitCurrentRoundAndPromptContinue() }
     }
 
     private func commitCurrentRoundAndPromptContinue() async {
+        await rebuildComposite()
         guard var session = captureSession,
               let template,
               let composite = compositePreview,
@@ -839,7 +888,8 @@ final class BoothViewModel {
             displayLabel: label,
             composite: composite,
             slotImages: editedSlots,
-            slotEditorSnapshots: slotEditorSnapshots
+            slotEditorSnapshots: slotEditorSnapshots,
+            stickerPlacements: roundStickerPlacements
         )
         session.appendCompletedRound(round)
         session.clearActiveCapture()
@@ -1183,10 +1233,13 @@ final class BoothViewModel {
         }
 
         do {
+            let placementsForRender = isStickerDecorating ? [] : roundStickerPlacements
             let image = try await compositor.composite(
                 template: template,
                 slotImages: editedSlots,
-                templatesDirectory: templateLayoutURL ?? BoothContentPaths.templatesURL
+                templatesDirectory: templateLayoutURL ?? BoothContentPaths.templatesURL,
+                stickerPlacements: placementsForRender,
+                stickerAssetsByCatalogId: stickerAssetsForCompositing()
             )
             compositePreview = image
         } catch {
@@ -1219,8 +1272,116 @@ final class BoothViewModel {
         editorSnapshot = .initial
         editorUndoStack.removeAll()
         slotEditPreview = nil
+        roundStickerPlacements = []
+        isStickerDecorating = false
+        selectedStickerInstanceId = nil
+        stickerUndoStack.removeAll()
         compositeRebuildTask?.cancel()
         slotPreviewRebuildTask?.cancel()
+    }
+
+    // MARK: - Sticker intents
+
+    func setStickerDecoratingActive(_ active: Bool) {
+        guard state == .reviewEdit, reviewPhase == .composite, stickersFeatureEnabled else { return }
+        isStickerDecorating = active
+        if !active {
+            selectedStickerInstanceId = nil
+        }
+        scheduleCompositeRebuild()
+    }
+
+    func selectStickerInstance(_ instanceId: UUID?) {
+        guard state == .reviewEdit, reviewPhase == .composite else { return }
+        selectedStickerInstanceId = instanceId
+    }
+
+    func addSticker(catalogId: String) {
+        guard state == .reviewEdit, reviewPhase == .composite, isStickerDecorating,
+              canAddMoreStickers,
+              let template,
+              activeManifest.stickerCatalogEntry(id: catalogId) != nil else { return }
+        pushStickerUndo()
+        let nextZ = (roundStickerPlacements.map(\.zIndex).max() ?? -1) + 1
+        let placement = StickerPlacement(
+            catalogId: catalogId,
+            centerX: CGFloat(template.canvas.widthPx) / 2,
+            centerY: CGFloat(template.canvas.heightPx) / 2,
+            scale: 1,
+            rotationDegrees: 0,
+            zIndex: nextZ
+        )
+        roundStickerPlacements.append(placement)
+        selectedStickerInstanceId = placement.instanceId
+    }
+
+    func updateStickerPlacement(
+        instanceId: UUID,
+        centerX: CGFloat? = nil,
+        centerY: CGFloat? = nil,
+        scale: CGFloat? = nil,
+        rotationDegrees: CGFloat? = nil
+    ) {
+        guard let index = roundStickerPlacements.firstIndex(where: { $0.instanceId == instanceId }) else { return }
+        if let centerX { roundStickerPlacements[index].centerX = centerX }
+        if let centerY { roundStickerPlacements[index].centerY = centerY }
+        if let scale { roundStickerPlacements[index].scale = min(max(scale, 0.25), 4) }
+        if let rotationDegrees { roundStickerPlacements[index].rotationDegrees = rotationDegrees }
+    }
+
+    func commitStickerPlacementChange(instanceId: UUID) {
+        guard roundStickerPlacements.contains(where: { $0.instanceId == instanceId }) else { return }
+        guard !isStickerDecorating else { return }
+        scheduleCompositeRebuild()
+    }
+
+    func beginStickerTransform(instanceId: UUID) {
+        guard roundStickerPlacements.contains(where: { $0.instanceId == instanceId }) else { return }
+        pushStickerUndo()
+        selectedStickerInstanceId = instanceId
+    }
+
+    func removeSelectedSticker() {
+        guard let id = selectedStickerInstanceId,
+              let index = roundStickerPlacements.firstIndex(where: { $0.instanceId == id }) else { return }
+        pushStickerUndo()
+        roundStickerPlacements.remove(at: index)
+        selectedStickerInstanceId = nil
+        if !isStickerDecorating {
+            scheduleCompositeRebuild()
+        }
+    }
+
+    func undoStickerChange() {
+        guard let previous = stickerUndoStack.popLast() else { return }
+        roundStickerPlacements = previous
+        selectedStickerInstanceId = nil
+        if !isStickerDecorating {
+            scheduleCompositeRebuild()
+        }
+    }
+
+    private func pushStickerUndo() {
+        stickerUndoStack.append(roundStickerPlacements)
+        if stickerUndoStack.count > 30 {
+            stickerUndoStack.removeFirst(stickerUndoStack.count - 30)
+        }
+    }
+
+    private func stickerAssetsForCompositing() -> [String: CompositorStickerAsset] {
+        let catalogIds = Set(roundStickerPlacements.map(\.catalogId))
+        var assets: [String: CompositorStickerAsset] = [:]
+        for catalogId in catalogIds {
+            guard let descriptor = activeManifest.stickerCatalogEntry(id: catalogId),
+                  let image = stickerAssetLoader.imageIfPresent(for: descriptor, eventId: activeManifest.eventId) else {
+                continue
+            }
+            assets[catalogId] = CompositorStickerAsset(
+                image: image,
+                defaultScale: descriptor.resolvedDefaultScale
+            )
+        }
+        return assets
     }
 
     private func startReviewTimer() {

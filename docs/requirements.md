@@ -35,7 +35,7 @@
 | Step | Show picker when | Auto-proceed when |
 | --- | --- | --- |
 | Capture mode | Event enables **2+** capture modes | **0–1** mode: use the sole enabled mode or event default |
-| Template | **2+** templates listed for the chosen capture mode | **1** template: select silently; **0** listed: use the event’s **default template** for that mode (bundled fallback — must be defined in manifest) |
+| Template | **1+** templates listed for the chosen capture mode | **0** listed: use the event’s **default template** for that mode (bundled fallback — must be defined in manifest); no template picker |
 | Pose gallery | **1+** pose images configured for the event | **0** poses: skip step |
 
 - **Capture mode values (v1):**
@@ -87,6 +87,7 @@
 - **Composite review first:** After all slots are captured, show the full template composite. Editing is **optional** — guest taps **Edit** (per selected slot) or **Looks Good** to continue without changes.
 - **Per-frame retake:** Select a slot on the composite, then **Retake** to re-shoot that frame only.
 - **Per-slot edit (Camera-style UI):** Full-bleed photo with **Adjust** / **Filters** / **Crop** tools, **Cancel** / **Done** — edits are stored per slot and applied when compositing.
+- **Full-composite stickers (optional, per event):** On the template preview, **Stickers** opens a manifest-driven tray of transparent PNGs. Guests drag, pinch, and rotate stickers on the full canvas (above photos, below the template overlay). Catalog, enable flag, and limits come from the event manifest; assets live under `stickers/` or `events/{eventId}/stickers/` on the content library.
 - **Manual adjustments:** Non-destructive Core Image sliders/toggles — brightness, exposure, contrast, warmth, vignette; **crop/re-center** (pinch zoom + drag) locked to slot aspect ratio.
 - **Auto Enhance:** One-tap `CIImage.autoAdjustmentFilters()` for ring-light shots.
 - **Session timeout:** Configurable review/edit timer (e.g. 30–45 s) with countdown warning (composite review and per-slot edit).

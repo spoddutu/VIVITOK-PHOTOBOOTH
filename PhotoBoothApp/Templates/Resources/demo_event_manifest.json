@@ -25,6 +25,24 @@
     "grid_4x6": "sample-grid",
     "strip_2x6": "sample-grid"
   },
+  "stickersEnabled": true,
+  "maxStickersPerRound": 15,
+  "stickers": [
+    {
+      "id": "sticker-heart",
+      "imageFileName": "sticker_heart.png",
+      "displayTitle": "Heart",
+      "defaultScale": 1.2,
+      "voiceAliases": ["heart"]
+    },
+    {
+      "id": "sticker-star",
+      "imageFileName": "sticker_star.png",
+      "displayTitle": "Star",
+      "defaultScale": 1.1,
+      "voiceAliases": ["star"]
+    }
+  ],
   "poses": [
     {
       "id": "pose-peace",

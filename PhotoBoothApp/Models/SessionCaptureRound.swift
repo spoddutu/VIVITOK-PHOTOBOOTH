@@ -10,6 +10,7 @@ struct SessionCaptureRound: Identifiable, Sendable {
     let composite: UIImage
     let slotImages: [String: UIImage]
     let slotEditorSnapshots: [String: EditorSnapshot]
+    let stickerPlacements: [StickerPlacement]
 
     init(
         id: UUID = UUID(),
@@ -18,7 +19,8 @@ struct SessionCaptureRound: Identifiable, Sendable {
         displayLabel: String,
         composite: UIImage,
         slotImages: [String: UIImage],
-        slotEditorSnapshots: [String: EditorSnapshot]
+        slotEditorSnapshots: [String: EditorSnapshot],
+        stickerPlacements: [StickerPlacement] = []
     ) {
         self.id = id
         self.templateCatalogId = templateCatalogId
@@ -27,5 +29,6 @@ struct SessionCaptureRound: Identifiable, Sendable {
         self.composite = composite
         self.slotImages = slotImages
         self.slotEditorSnapshots = slotEditorSnapshots
+        self.stickerPlacements = stickerPlacements
     }
 }

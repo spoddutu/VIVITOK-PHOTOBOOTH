@@ -15,6 +15,11 @@ enum TemplateCompositorError: LocalizedError {
     }
 }
 
+struct CompositorStickerAsset: Sendable {
+    let image: UIImage
+    let defaultScale: CGFloat
+}
+
 /// Core Graphics compositing off the main actor; target < 200 ms.
 actor TemplateCompositor {
     private let loader = TemplateLoader()
@@ -22,13 +27,17 @@ actor TemplateCompositor {
     func composite(
         template: EventTemplate,
         slotImages: [String: UIImage],
-        templatesDirectory: URL? = nil
+        templatesDirectory: URL? = nil,
+        stickerPlacements: [StickerPlacement] = [],
+        stickerAssetsByCatalogId: [String: CompositorStickerAsset] = [:]
     ) async throws -> UIImage {
         try await Task.detached(priority: .userInitiated) {
             try Self.render(
                 template: template,
                 slotImages: slotImages,
                 templatesDirectory: templatesDirectory,
+                stickerPlacements: stickerPlacements,
+                stickerAssetsByCatalogId: stickerAssetsByCatalogId,
                 loader: TemplateLoader()
             )
         }.value
@@ -38,6 +47,8 @@ actor TemplateCompositor {
         template: EventTemplate,
         slotImages: [String: UIImage],
         templatesDirectory: URL?,
+        stickerPlacements: [StickerPlacement],
+        stickerAssetsByCatalogId: [String: CompositorStickerAsset],
         loader: TemplateLoader
     ) throws -> UIImage {
         let width = CGFloat(template.canvas.widthPx)
@@ -56,6 +67,17 @@ actor TemplateCompositor {
                 guard let photo = slotImages[slot.id], let cgPhoto = photo.cgImage else { continue }
                 let rect = CGRect(x: slot.x, y: slot.y, width: slot.width, height: slot.height)
                 drawPhoto(cgPhoto, in: rect, mirror: slot.shouldMirrorCrop, rotation: slot.rotation, context: ctx.cgContext)
+            }
+
+            for placement in stickerPlacements.sorted(by: { $0.zIndex < $1.zIndex }) {
+                guard let asset = stickerAssetsByCatalogId[placement.catalogId],
+                      let cgSticker = asset.image.cgImage else { continue }
+                drawSticker(
+                    cgSticker,
+                    placement: placement,
+                    manifestDefaultScale: asset.defaultScale,
+                    context: ctx.cgContext
+                )
             }
 
             if let overlay = try? loader.overlayImage(
@@ -100,6 +122,28 @@ actor TemplateCompositor {
         context.clip(to: CGRect(x: -rect.width / 2, y: -rect.height / 2, width: rect.width, height: rect.height))
         let uiPhoto = UIImage(cgImage: cgImage, scale: 1, orientation: .up)
         uiPhoto.draw(in: draw)
+        context.restoreGState()
+    }
+
+    nonisolated private static func drawSticker(
+        _ cgImage: CGImage,
+        placement: StickerPlacement,
+        manifestDefaultScale: CGFloat,
+        context: CGContext
+    ) {
+        let nativeW = CGFloat(cgImage.width)
+        let nativeH = CGFloat(cgImage.height)
+        let drawW = nativeW * manifestDefaultScale * placement.scale
+        let drawH = nativeH * manifestDefaultScale * placement.scale
+
+        context.saveGState()
+        context.translateBy(x: placement.centerX, y: placement.centerY)
+        if placement.rotationDegrees != 0 {
+            context.rotate(by: placement.rotationDegrees * .pi / 180)
+        }
+        let rect = CGRect(x: -drawW / 2, y: -drawH / 2, width: drawW, height: drawH)
+        let uiImage = UIImage(cgImage: cgImage, scale: 1, orientation: .up)
+        uiImage.draw(in: rect)
         context.restoreGState()
     }
 }

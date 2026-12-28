@@ -117,7 +117,7 @@ stateDiagram-v2
 | `printShare` | Paused | Active (debounced print commands) | `ShareView` |
 | `feedback` | Paused | Active | `FeedbackView` |
 
-**Session setup (`sessionSetup`):** A single booth state with an internal `SessionSetupStep` (`captureMode` → `template` → `pose`). Mode/template use tile pickers with auto-skip when **0–1** choices; **pose** shows a **paged inspiration gallery** when **1+** pose assets exist (browse only — no locked pose id). **`roundComplete`** lets guests take another round (same `sessionId`, new `SessionCaptureRound`) or proceed to share/print. Camera **`startSession()`** runs when leaving setup for `framing` (and stays up across rounds until Done/timeout).
+**Session setup (`sessionSetup`):** A single booth state with an internal `SessionSetupStep` (`captureMode` → `template` → `pose`). **Capture mode** auto-skips when **0–1** enabled modes; **template** shows a tile picker when **1+** catalog entries exist for the chosen mode (overlay thumbnails), otherwise applies `defaultTemplateByMode` with no UI; **pose** shows a **paged inspiration gallery** when **1+** pose assets exist (browse only — no locked pose id). **`roundComplete`** lets guests take another round (same `sessionId`, new `SessionCaptureRound`) or proceed to share/print. Camera **`startSession()`** runs when leaving setup for `framing` (and stays up across rounds until Done/timeout).
 
 **Admin:** Any state → `AdminPinView` overlay (PIN); exiting admin tears down listening if a session was abandoned.
 
@@ -192,7 +192,7 @@ View models `await` service results and assign `@Observable` properties on the m
 
 - **`EventManifestLoader`:** decode per-event manifest from bundle or admin path; expose enabled capture modes, template catalog entries, pose catalog, defaults, and voice aliases.
 - **`TemplateLoader`:** load individual layout JSON ([template_schema.json](./template_schema.json)) by bundle name when the guest or resolver picks a template.
-- **`TemplateCompositor`:** map slots → crop rects; composite guest photos beneath transparent overlay PNG (Core Graphics); export print-resolution bitmap in **< 200 ms**.
+- **`TemplateCompositor`:** map slots → crop rects; optional guest stickers (above photos, below frame overlay); composite transparent overlay PNG (Core Graphics); export print-resolution bitmap in **< 200 ms**.
 
 ### Editor (`Editor/`)
 
@@ -247,7 +247,7 @@ protocol StyleProvider {
 | `EventTemplate` | Decoded layout JSON: `templateId`, `captureMode`, canvas, slots, overlay path |
 | `PoseDescriptor` | `id`, display title, bundle image path, optional spoken hint |
 | `CaptureSession` | `sessionId`, `eventId`, active-round slot captures, `completedRounds[]`, `printsConsumedThisSession`, startedAt |
-| `SessionCaptureRound` | One finished layout: template id, mode, slot images, editor snapshots, composite |
+| `SessionCaptureRound` | One finished layout: template id, mode, slot images, editor snapshots, sticker placements, composite |
 | `BoothState` | Enum: `idle`, `sessionSetup`, `framing`, `capturing`, `reviewEdit`, `roundComplete`, `printShare`, `feedback`; setup carries `SessionSetupStep`; capturing carries `CaptureSubphase` |
 | `SessionReview` | `sessionId`, `rating`, `tags[]`, `createdAt`, `synced` flag |
 | `UploadManifest` | Ordered list of keys, checksums, states: pending \| uploading \| done \| failed |
@@ -262,7 +262,8 @@ tapStart():
   state = sessionSetup
   for step in [captureMode, template, pose]:
     choices = manifest.choices(for: step, prior selections)
-    if choices.count >= 2 → show SessionSetupView(step); wait for intent
+    if step == template && choices.count >= 1 → show SessionSetupView(template); wait for intent
+    else if choices.count >= 2 → show SessionSetupView(step); wait for intent
     else if choices.count == 1 → apply choices[0]
     else if step == template → apply manifest.defaultTemplate(for: captureMode)
     else if step == pose → no pose

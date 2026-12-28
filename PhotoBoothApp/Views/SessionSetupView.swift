@@ -109,11 +109,19 @@ struct SessionSetupView: View {
                 .font(.system(size: 56))
                 .foregroundStyle(.white.opacity(0.9))
                 .frame(height: 120)
-        case .template:
-            Image(systemName: "rectangle.on.rectangle.angled")
-                .font(.system(size: 56))
-                .foregroundStyle(.white.opacity(0.9))
-                .frame(height: 120)
+        case .template(let entry):
+            if let image = viewModel.templateThumbnail(for: entry) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: 160, maxHeight: 120)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            } else {
+                Image(systemName: "rectangle.on.rectangle.angled")
+                    .font(.system(size: 56))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .frame(height: 120)
+            }
         case .pose(let pose):
             if let image = viewModel.poseThumbnail(for: pose) {
                 Image(uiImage: image)

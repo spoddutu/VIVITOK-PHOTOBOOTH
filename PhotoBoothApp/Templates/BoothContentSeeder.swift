@@ -18,6 +18,7 @@ enum BoothContentSeeder {
 
         copySeedTemplates(bundle: bundle)
         copySeedPoses(bundle: bundle)
+        copySeedStickers(bundle: bundle)
         copySeedEvents(bundle: bundle)
 
         try? Data("ok".utf8).write(to: marker)
@@ -37,6 +38,12 @@ enum BoothContentSeeder {
     private static func copySeedPoses(bundle: Bundle) {
         for name in ["pose_peace.png", "pose_wink.png"] {
             copyBundledResource(name: name, to: BoothContentPaths.posesURL, bundle: bundle)
+        }
+    }
+
+    private static func copySeedStickers(bundle: Bundle) {
+        for name in ["sticker_heart.png", "sticker_star.png"] {
+            copyBundledResource(name: name, to: BoothContentPaths.stickersURL, bundle: bundle)
         }
     }
 

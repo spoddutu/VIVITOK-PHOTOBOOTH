@@ -72,10 +72,18 @@ struct EventManifestLoader: Sendable {
             }
         }
 
+        if manifest.stickersEnabled {
+            for sticker in manifest.stickers {
+                if BoothContentPaths.stickerImageURL(fileName: sticker.imageFileName, eventId: manifest.eventId) == nil {
+                    result.warnings.append("Missing sticker image \(sticker.imageFileName) for sticker \(sticker.id).")
+                }
+            }
+        }
+
         return result
     }
 
-    /// Choices for the current setup step (requirements §2.A auto-skip table).
+    /// Choices for the current setup step (requirements §2.A; template step shows when count ≥ 1).
     func choices(
         for step: SessionSetupStep,
         manifest: EventManifest,
@@ -114,11 +122,20 @@ struct EventManifestLoader: Sendable {
         FileManager.default.fileExists(atPath: BoothContentPaths.layoutFileURL(fileName: entry.layoutFileName).path)
     }
 
-  func availablePoses(manifest: EventManifest) -> [PoseDescriptor] {
+    func availablePoses(manifest: EventManifest) -> [PoseDescriptor] {
         manifest.poses.filter { poseExists($0) }
+    }
+
+    func availableStickers(manifest: EventManifest) -> [StickerDescriptor] {
+        guard manifest.stickersEnabled else { return [] }
+        return manifest.stickers.filter { stickerExists($0, eventId: manifest.eventId) }
     }
 
     private func poseExists(_ pose: PoseDescriptor) -> Bool {
         FileManager.default.fileExists(atPath: BoothContentPaths.poseImageURL(fileName: pose.imageFileName).path)
+    }
+
+    private func stickerExists(_ sticker: StickerDescriptor, eventId: String) -> Bool {
+        BoothContentPaths.stickerImageURL(fileName: sticker.imageFileName, eventId: eventId) != nil
     }
 }

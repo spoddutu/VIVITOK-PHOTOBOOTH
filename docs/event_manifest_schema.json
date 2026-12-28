@@ -55,6 +55,40 @@
       "description": "Maps capture mode to template catalog id when no templates are listed for that mode",
       "additionalProperties": { "type": "string" }
     },
+    "stickersEnabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "When false, guest sticker UI is hidden for this event."
+    },
+    "maxStickersPerRound": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 15,
+      "description": "Cap on stickers per finished layout in review."
+    },
+    "stickers": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "required": ["id", "imageFileName", "displayTitle"],
+        "properties": {
+          "id": { "type": "string" },
+          "imageFileName": {
+            "type": "string",
+            "description": "PNG under {contentRoot}/stickers/ or events/{eventId}/stickers/"
+          },
+          "displayTitle": { "type": "string" },
+          "defaultScale": { "type": "number", "default": 1 },
+          "voiceAliases": {
+            "type": "array",
+            "items": { "type": "string" },
+            "default": []
+          }
+        },
+        "additionalProperties": false
+      }
+    },
     "poses": {
       "type": "array",
       "default": [],

@@ -12,6 +12,11 @@ struct EventManifest: Codable, Sendable, Identifiable, Equatable {
     let templates: [TemplateCatalogEntry]
     let defaultTemplateByMode: [String: String]
     let poses: [PoseDescriptor]
+    /// When false, sticker tray is hidden even if assets are listed.
+    let stickersEnabled: Bool
+    let stickers: [StickerDescriptor]
+    /// Optional cap on stickers per finished layout; falls back to `EventManifest.defaultMaxStickersPerRound`.
+    let maxStickersPerRound: Int?
     /// Guest-facing silent AirPrint; when false, share screen is QR/download only.
     let printEnabled: Bool
     /// Overrides kiosk default max physical sheets per guest session when set.
@@ -20,6 +25,7 @@ struct EventManifest: Codable, Sendable, Identifiable, Equatable {
     enum CodingKeys: String, CodingKey {
         case eventId, displayName, galleryBaseURL, googleReviewURL
         case enabledCaptureModes, templates, defaultTemplateByMode, poses
+        case stickersEnabled, stickers, maxStickersPerRound
         case printEnabled, maxPrintsPerSession
     }
 
@@ -32,6 +38,9 @@ struct EventManifest: Codable, Sendable, Identifiable, Equatable {
         templates: [TemplateCatalogEntry],
         defaultTemplateByMode: [String: String],
         poses: [PoseDescriptor] = [],
+        stickersEnabled: Bool = true,
+        stickers: [StickerDescriptor] = [],
+        maxStickersPerRound: Int? = nil,
         printEnabled: Bool = true,
         maxPrintsPerSession: Int? = nil
     ) {
@@ -43,6 +52,9 @@ struct EventManifest: Codable, Sendable, Identifiable, Equatable {
         self.templates = templates
         self.defaultTemplateByMode = defaultTemplateByMode
         self.poses = poses
+        self.stickersEnabled = stickersEnabled
+        self.stickers = stickers
+        self.maxStickersPerRound = maxStickersPerRound
         self.printEnabled = printEnabled
         self.maxPrintsPerSession = maxPrintsPerSession
     }
@@ -57,6 +69,9 @@ struct EventManifest: Codable, Sendable, Identifiable, Equatable {
         templates = try container.decode([TemplateCatalogEntry].self, forKey: .templates)
         defaultTemplateByMode = try container.decode([String: String].self, forKey: .defaultTemplateByMode)
         poses = try container.decodeIfPresent([PoseDescriptor].self, forKey: .poses) ?? []
+        stickers = try container.decodeIfPresent([StickerDescriptor].self, forKey: .stickers) ?? []
+        stickersEnabled = try container.decodeIfPresent(Bool.self, forKey: .stickersEnabled) ?? true
+        maxStickersPerRound = try container.decodeIfPresent(Int.self, forKey: .maxStickersPerRound)
         printEnabled = try container.decodeIfPresent(Bool.self, forKey: .printEnabled) ?? true
         maxPrintsPerSession = try container.decodeIfPresent(Int.self, forKey: .maxPrintsPerSession)
     }
@@ -71,6 +86,11 @@ struct EventManifest: Codable, Sendable, Identifiable, Equatable {
     }
 
     static let bundledSampleId = "sample-event"
+    static let defaultMaxStickersPerRound = 15
+
+    func stickerCatalogEntry(id: String) -> StickerDescriptor? {
+        stickers.first { $0.id == id }
+    }
 }
 
 struct TemplateCatalogEntry: Codable, Sendable, Identifiable, Equatable {

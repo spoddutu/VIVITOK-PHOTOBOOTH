@@ -45,7 +45,26 @@ private struct CompositeReviewView: View {
                             .scaledToFit()
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                             .overlay {
-                                slotSelectionOverlay(template: viewModel.template, composite: composite)
+                                if let template = viewModel.template {
+                                    GeometryReader { geo in
+                                        ZStack {
+                                            if !viewModel.isStickerDecorating {
+                                                slotSelectionOverlay(
+                                                    template: template,
+                                                    composite: composite,
+                                                    viewSize: geo.size
+                                                )
+                                            }
+                                            if viewModel.isStickerDecorating {
+                                                CompositeStickerInteractionOverlay(
+                                                    viewModel: viewModel,
+                                                    template: template,
+                                                    viewSize: geo.size
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                             .padding(.horizontal, 16)
                             .shadow(radius: 12)
@@ -66,7 +85,11 @@ private struct CompositeReviewView: View {
 
                 selectionHint
 
-                actionRow
+                if viewModel.isStickerDecorating {
+                    CompositeStickerDecoratingView(viewModel: viewModel)
+                } else {
+                    actionRow
+                }
             }
             .padding(.vertical, 20)
         }
@@ -98,7 +121,9 @@ private struct CompositeReviewView: View {
 
     private var selectionHint: some View {
         Group {
-            if let template = viewModel.template, template.slots.count > 1 {
+            if viewModel.isStickerDecorating {
+                Text("Tap a sticker to add it, then drag, pinch, or rotate on the layout.")
+            } else if let template = viewModel.template, template.slots.count > 1 {
                 Text("Tap a photo to select it, then Edit or Retake.")
             } else {
                 Text("Edit your photo or tap Looks Good when you're ready.")
@@ -139,6 +164,18 @@ private struct CompositeReviewView: View {
             .buttonStyle(EditorSecondaryButtonStyle())
             .disabled(!canEditSelection)
 
+            if viewModel.stickersFeatureEnabled {
+                Button {
+                    viewModel.setStickerDecoratingActive(true)
+                } label: {
+                    Label("Stickers", systemImage: "face.smiling")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                }
+                .buttonStyle(EditorSecondaryButtonStyle())
+            }
+
             Button {
                 viewModel.looksGood()
             } label: {
@@ -153,14 +190,11 @@ private struct CompositeReviewView: View {
         .padding(.horizontal, 24)
     }
 
-    @ViewBuilder
-    private func slotSelectionOverlay(template: EventTemplate?, composite: UIImage) -> some View {
-        if let template {
-            GeometryReader { geo in
-                let scaleX = geo.size.width / CGFloat(template.canvas.widthPx)
-                let scaleY = geo.size.height / CGFloat(template.canvas.heightPx)
+    private func slotSelectionOverlay(template: EventTemplate, composite: UIImage, viewSize: CGSize) -> some View {
+        let scaleX = viewSize.width / CGFloat(template.canvas.widthPx)
+        let scaleY = viewSize.height / CGFloat(template.canvas.heightPx)
 
-                ForEach(template.slots) { slot in
+        return ForEach(template.slots) { slot in
                     let rect = CGRect(
                         x: slot.x * scaleX,
                         y: slot.y * scaleY,
@@ -183,8 +217,6 @@ private struct CompositeReviewView: View {
                                 .accessibilityLabel("Select photo \(slot.id)")
                         }
                 }
-            }
-        }
     }
 }
 

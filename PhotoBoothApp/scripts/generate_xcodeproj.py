@@ -16,6 +16,7 @@ SOURCES = [
     "Models/EventManifest.swift",
     "Models/CaptureSession.swift",
     "Models/SessionCaptureRound.swift",
+    "Models/StickerPlacement.swift",
     "Models/BoothViewModel.swift",
     "Models/EditReviewPhase.swift",
     "Camera/CameraManager.swift",
@@ -43,6 +44,7 @@ SOURCES = [
     "Templates/BoothContentPaths.swift",
     "Templates/BoothContentSeeder.swift",
     "Templates/PoseAssetLoader.swift",
+    "Templates/StickerAssetLoader.swift",
     "Editor/StyleProvider.swift",
     "Editor/EditorAdjustments.swift",
     "Editor/CoreImageStyleProvider.swift",
@@ -64,6 +66,7 @@ SOURCES = [
     "Views/RoundCompleteView.swift",
     "Views/LiveCaptureView.swift",
     "Views/EditReviewView.swift",
+    "Views/CompositeStickerDecoratingView.swift",
     "Views/SlotCameraStyleEditView.swift",
     "Views/ShareView.swift",
     "Views/FeedbackView.swift",
@@ -87,6 +90,8 @@ RESOURCES = [
     "Templates/Resources/demo_event_manifest.json",
     "Templates/Resources/pose_peace.png",
     "Templates/Resources/pose_wink.png",
+    "Templates/Resources/sticker_heart.png",
+    "Templates/Resources/sticker_star.png",
 ]
 
 
