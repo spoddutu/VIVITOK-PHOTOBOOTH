@@ -1,0 +1,31 @@
+{
+  "templateId": "single_4x6_template2",
+  "displayName": "Single 4×6 — Template 2",
+  "captureMode": "single_4x6",
+  "canvas": {
+    "widthPx": 1200,
+    "heightPx": 1800,
+    "dpi": 300
+  },
+  "slots": [
+    {
+      "id": "slot1",
+      "x": 80,
+      "y": 420,
+      "width": 500,
+      "height": 780,
+      "mirrorCrop": true
+    },
+    {
+      "id": "slot2",
+      "x": 620,
+      "y": 420,
+      "width": 500,
+      "height": 780,
+      "mirrorCrop": true
+    }
+  ],
+  "overlay": {
+    "assetPath": "single_4x6-template2.png"
+  }
+}
