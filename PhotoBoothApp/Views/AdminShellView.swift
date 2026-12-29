@@ -34,12 +34,21 @@ struct AdminShellView: View {
                 }
 
                 Section("Content library") {
+                    Text(viewModel.filesAppContentHint)
+                        .font(.subheadline)
                     Text(viewModel.contentLibraryPath)
                         .font(.footnote)
                         .textSelection(.enabled)
                     Text("Shared pools: templates/, poses/, stickers/. Per-event overrides (same filename wins): events/{eventId}/templates/, poses/, stickers/. Manifest: events/{eventId}/manifest.json.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    Text("Layout JSON files must be named {captureMode}_{variant}.json (e.g. single_4x6_classic.json) with matching templateId and captureMode in the file.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Button("Reload from Files") {
+                        viewModel.reloadContentLibraryFromDisk()
+                    }
+                    .disabled(viewModel.state != .idle)
                 }
 
                 Section("Capture") {

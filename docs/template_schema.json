@@ -4,13 +4,17 @@
   "title": "Photo Booth Event Template",
   "description": "Layout definition for on-device compositing. See docs/requirements.md §D.",
   "type": "object",
-  "required": ["templateId", "displayName", "canvas", "slots", "overlay"],
+  "required": ["templateId", "displayName", "captureMode", "canvas", "slots", "overlay"],
   "properties": {
-    "templateId": { "type": "string" },
+    "templateId": {
+      "type": "string",
+      "description": "Stable id; must start with {captureMode}_ (same prefix as layout file basename), e.g. single_4x6_classic"
+    },
     "displayName": { "type": "string" },
     "captureMode": {
       "type": "string",
-      "enum": ["single_4x6", "strip_2x6", "grid_4x6"]
+      "enum": ["single_4x6", "strip_2x6", "grid_4x6"],
+      "description": "Must match manifest catalog captureMode and layoutFileName prefix"
     },
     "canvas": {
       "type": "object",

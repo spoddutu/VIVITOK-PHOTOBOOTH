@@ -6,17 +6,15 @@
   "enabledCaptureModes": ["grid_4x6"],
   "templates": [
     {
-      "id": "sample-grid",
-      "layoutFileName": "sample_template.json",
+      "id": "grid_4x6-sample",
+      "layoutFileName": "grid_4x6_sample.json",
       "captureMode": "grid_4x6",
       "displayName": "4-Photo Grid",
       "voiceAliases": ["four photo", "grid", "four photos"]
     }
   ],
   "defaultTemplateByMode": {
-    "grid_4x6": "sample-grid",
-    "single_4x6": "sample-single",
-    "strip_2x6": "sample-grid"
+    "grid_4x6": "grid_4x6-sample"
   },
   "poses": []
 }

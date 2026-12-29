@@ -45,6 +45,7 @@ enum KioskSettings {
         loadPersistedPrintLimits()
         UIApplication.shared.isIdleTimerDisabled = true
         AdminPinStore.ensureDefaultPinInstalled()
+        BoothContentPaths.prepareLibraryAtLaunch()
         BoothContentSeeder.seedIfNeeded()
     }
 }

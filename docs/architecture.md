@@ -322,7 +322,7 @@ Contract should match keys written by `Sharing/` uploader.
 | --- | --- |
 | Object storage | PUT assets under `events/{eventId}/sessions/{sessionId}/`; credentials via secure config (not in repo) |
 | Gallery URL | `GET https://{host}/s/{sessionId}` |
-| Event manifest + templates | Manifest per `events/{eventId}/manifest.json`; layouts/overlays/poses/stickers resolve event subfolders first, then shared `templates/`, `poses/`, `stickers/` |
+| Event manifest + templates | `Documents/BoothContent/` (Files → On My iPad → VIVITOK Booth); manifest per `events/{eventId}/manifest.json`; layouts/overlays/poses/stickers resolve event subfolders first, then shared pools |
 | AirPrint | Kodak 6×4, 300 DPI composited JPEG/PNG |
 
 ---

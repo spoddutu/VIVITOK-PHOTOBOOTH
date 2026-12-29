@@ -1,10 +1,22 @@
 import Foundation
 
-/// On-iPad content library paths (Application Support). Operators add templates and poses here via Files / configurator.
+/// On-iPad content library under Documents (visible in Files → On My iPad → VIVITOK Booth).
 enum BoothContentPaths {
     static let libraryFolderName = "BoothContent"
 
+    private static let legacyMigrationDefaultsKey = "boothContent.didMigrateFromApplicationSupport"
+
     static var contentRoot: URL {
+        let base = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        return base.appendingPathComponent(libraryFolderName, isDirectory: true)
+    }
+
+    /// Human-readable path for operators (Files app).
+    static var filesAppBoothContentHint: String {
+        "Files → On My iPad → VIVITOK Booth → \(libraryFolderName)"
+    }
+
+    private static var legacyContentRoot: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         return base.appendingPathComponent(libraryFolderName, isDirectory: true)
     }
@@ -39,6 +51,23 @@ enum BoothContentPaths {
 
     static func manifestURL(eventId: String) -> URL {
         eventsURL(eventId: eventId).appendingPathComponent("manifest.json")
+    }
+
+    /// Creates `Documents/BoothContent` and one-time migrates from legacy Application Support.
+    static func prepareLibraryAtLaunch() {
+        let fm = FileManager.default
+        let legacy = legacyContentRoot
+        let documents = contentRoot
+
+        if !fm.fileExists(atPath: documents.path), fm.fileExists(atPath: legacy.path) {
+            try? fm.moveItem(at: legacy, to: documents)
+        } else if !UserDefaults.standard.bool(forKey: legacyMigrationDefaultsKey),
+                  fm.fileExists(atPath: legacy.path) {
+            try? mergeContents(from: legacy, into: documents)
+            UserDefaults.standard.set(true, forKey: legacyMigrationDefaultsKey)
+        }
+
+        try? ensureDirectories()
     }
 
     static func ensureDirectories() throws {
@@ -92,5 +121,27 @@ enum BoothContentPaths {
             let manifest = url.appendingPathComponent("manifest.json")
             return FileManager.default.fileExists(atPath: manifest.path) ? url.lastPathComponent : nil
         }.sorted()
+    }
+
+    private static func mergeContents(from source: URL, into destination: URL) throws {
+        let fm = FileManager.default
+        try fm.createDirectory(at: destination, withIntermediateDirectories: true)
+        guard let items = try? fm.contentsOfDirectory(
+            at: source,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) else { return }
+
+        for item in items {
+            let dest = destination.appendingPathComponent(item.lastPathComponent)
+            let isDir = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+            if fm.fileExists(atPath: dest.path) {
+                if isDir {
+                    try mergeContents(from: item, into: dest)
+                }
+                continue
+            }
+            try fm.copyItem(at: item, to: dest)
+        }
     }
 }

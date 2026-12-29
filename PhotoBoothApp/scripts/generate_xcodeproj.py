@@ -41,6 +41,7 @@ SOURCES = [
     "Templates/TemplateLoader.swift",
     "Templates/TemplateCompositor.swift",
     "Templates/EventManifestLoader.swift",
+    "Templates/TemplateNaming.swift",
     "Templates/BoothContentPaths.swift",
     "Templates/BoothContentSeeder.swift",
     "Templates/PoseAssetLoader.swift",
@@ -79,12 +80,13 @@ SOURCES = [
 
 TEST_SOURCES = [
     "../PhotoBoothAppTests/VoiceCommandParserTests.swift",
+    "../PhotoBoothAppTests/TemplateNamingTests.swift",
 ]
 
 RESOURCES = [
     "Resources/Assets.xcassets",
-    "Templates/Resources/sample_template.json",
-    "Templates/Resources/sample_single_4x6.json",
+    "Templates/Resources/grid_4x6_sample.json",
+    "Templates/Resources/single_4x6_sample.json",
     "Templates/Resources/sample_overlay.png",
     "Templates/Resources/sample_event_manifest.json",
     "Templates/Resources/demo_event_manifest.json",

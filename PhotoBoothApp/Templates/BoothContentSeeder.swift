@@ -5,11 +5,8 @@ enum BoothContentSeeder {
     private static let seedMarkerFileName = ".seeded_v1"
 
     static func seedIfNeeded(bundle: Bundle = .main) {
-        do {
-            try BoothContentPaths.ensureDirectories()
-        } catch {
-            return
-        }
+        BoothContentPaths.prepareLibraryAtLaunch()
+        guard (try? BoothContentPaths.ensureDirectories()) != nil else { return }
 
         let marker = BoothContentPaths.contentRoot.appendingPathComponent(seedMarkerFileName)
         if FileManager.default.fileExists(atPath: marker.path) {
@@ -26,8 +23,8 @@ enum BoothContentSeeder {
 
     private static func copySeedTemplates(bundle: Bundle) {
         let names = [
-            "sample_template.json",
-            "sample_single_4x6.json",
+            "grid_4x6_sample.json",
+            "single_4x6_sample.json",
             "sample_overlay.png",
         ]
         for name in names {

@@ -39,6 +39,7 @@
 		E25577655F3B0135E0A73330 /* TemplateLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D6E2213F375E01F603BB87A /* TemplateLoader.swift */; };
 		D87E11BA0AEE85580F334CDB /* TemplateCompositor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D0B98E180F2358DABC510C0 /* TemplateCompositor.swift */; };
 		FB3E667F5113D412B40631E3 /* EventManifestLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B67E3264A30C68C8537E197 /* EventManifestLoader.swift */; };
+		ABC0145AD5A88FF9891AF3E1 /* TemplateNaming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B8919BC636C9643866335EE /* TemplateNaming.swift */; };
 		430B20FB15F66B76474F2DB3 /* BoothContentPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = E497CE0F40DCF36C40761BC1 /* BoothContentPaths.swift */; };
 		D5F4EABE3A8A4064805F2955 /* BoothContentSeeder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11F03C16C4542DE3D3645759 /* BoothContentSeeder.swift */; };
 		E7D6A4087BD2417997C189C0 /* PoseAssetLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CAD949A51AAECC86BDF7412 /* PoseAssetLoader.swift */; };
@@ -74,8 +75,8 @@
 		4DF0F768CF80BD7FF0C51C22 /* AdminShellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67D89456F7EC9839A67060DE /* AdminShellView.swift */; };
 		CCD12AEA837655ED2C4FC4C7 /* ListeningStatusPill.swift in Sources */ = {isa = PBXBuildFile; fileRef = C99A85A9C085B0BAAD768258 /* ListeningStatusPill.swift */; };
 		771DC4F45CF5B39883D738F4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C95F9A425CE250A2F17DF2F2 /* Assets.xcassets */; };
-		1B45702984AF58A5364A8580 /* sample_template.json in Resources */ = {isa = PBXBuildFile; fileRef = 27DA2D345E7AC95427493FC4 /* sample_template.json */; };
-		DF5E4630F74AB9C17365D97A /* sample_single_4x6.json in Resources */ = {isa = PBXBuildFile; fileRef = 7C786064CAB2DF1A81A7FB93 /* sample_single_4x6.json */; };
+		F8F545E985E739621A9136AA /* grid_4x6_sample.json in Resources */ = {isa = PBXBuildFile; fileRef = 251F230F12FAF0F583AEB80B /* grid_4x6_sample.json */; };
+		1C892D588A880BFF40FCB468 /* single_4x6_sample.json in Resources */ = {isa = PBXBuildFile; fileRef = C7BFE05FF9DB425B9FF0280B /* single_4x6_sample.json */; };
 		561941965713653E291CA199 /* sample_overlay.png in Resources */ = {isa = PBXBuildFile; fileRef = 3B2811FD30020E0540CC199A /* sample_overlay.png */; };
 		47C0810E011882CD98EA8E29 /* sample_event_manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 5E533C940F8609E5A4CEB2B0 /* sample_event_manifest.json */; };
 		8D928672FBF482D428C15041 /* demo_event_manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 24C249B0FFAEDBE0635D46C5 /* demo_event_manifest.json */; };
@@ -120,6 +121,7 @@
 		4D6E2213F375E01F603BB87A /* TemplateLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemplateLoader.swift; sourceTree = "<group>"; };
 		1D0B98E180F2358DABC510C0 /* TemplateCompositor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemplateCompositor.swift; sourceTree = "<group>"; };
 		7B67E3264A30C68C8537E197 /* EventManifestLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventManifestLoader.swift; sourceTree = "<group>"; };
+		8B8919BC636C9643866335EE /* TemplateNaming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemplateNaming.swift; sourceTree = "<group>"; };
 		E497CE0F40DCF36C40761BC1 /* BoothContentPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoothContentPaths.swift; sourceTree = "<group>"; };
 		11F03C16C4542DE3D3645759 /* BoothContentSeeder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoothContentSeeder.swift; sourceTree = "<group>"; };
 		4CAD949A51AAECC86BDF7412 /* PoseAssetLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoseAssetLoader.swift; sourceTree = "<group>"; };
@@ -155,8 +157,8 @@
 		67D89456F7EC9839A67060DE /* AdminShellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminShellView.swift; sourceTree = "<group>"; };
 		C99A85A9C085B0BAAD768258 /* ListeningStatusPill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListeningStatusPill.swift; sourceTree = "<group>"; };
 		C95F9A425CE250A2F17DF2F2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		27DA2D345E7AC95427493FC4 /* sample_template.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = sample_template.json; sourceTree = "<group>"; };
-		7C786064CAB2DF1A81A7FB93 /* sample_single_4x6.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = sample_single_4x6.json; sourceTree = "<group>"; };
+		251F230F12FAF0F583AEB80B /* grid_4x6_sample.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = grid_4x6_sample.json; sourceTree = "<group>"; };
+		C7BFE05FF9DB425B9FF0280B /* single_4x6_sample.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = single_4x6_sample.json; sourceTree = "<group>"; };
 		3B2811FD30020E0540CC199A /* sample_overlay.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = sample_overlay.png; sourceTree = "<group>"; };
 		5E533C940F8609E5A4CEB2B0 /* sample_event_manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = sample_event_manifest.json; sourceTree = "<group>"; };
 		24C249B0FFAEDBE0635D46C5 /* demo_event_manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = demo_event_manifest.json; sourceTree = "<group>"; };
@@ -263,6 +265,7 @@
 				4D6E2213F375E01F603BB87A /* TemplateLoader.swift */,
 				1D0B98E180F2358DABC510C0 /* TemplateCompositor.swift */,
 				7B67E3264A30C68C8537E197 /* EventManifestLoader.swift */,
+				8B8919BC636C9643866335EE /* TemplateNaming.swift */,
 				E497CE0F40DCF36C40761BC1 /* BoothContentPaths.swift */,
 				11F03C16C4542DE3D3645759 /* BoothContentSeeder.swift */,
 				4CAD949A51AAECC86BDF7412 /* PoseAssetLoader.swift */,
@@ -341,8 +344,8 @@
 		F8E00011A3946D823B5BC5B9 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
-				27DA2D345E7AC95427493FC4 /* sample_template.json */,
-				7C786064CAB2DF1A81A7FB93 /* sample_single_4x6.json */,
+				251F230F12FAF0F583AEB80B /* grid_4x6_sample.json */,
+				C7BFE05FF9DB425B9FF0280B /* single_4x6_sample.json */,
 				3B2811FD30020E0540CC199A /* sample_overlay.png */,
 				5E533C940F8609E5A4CEB2B0 /* sample_event_manifest.json */,
 				24C249B0FFAEDBE0635D46C5 /* demo_event_manifest.json */,
@@ -418,8 +421,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				771DC4F45CF5B39883D738F4 /* Assets.xcassets in Resources */,
-				1B45702984AF58A5364A8580 /* sample_template.json in Resources */,
-				DF5E4630F74AB9C17365D97A /* sample_single_4x6.json in Resources */,
+				F8F545E985E739621A9136AA /* grid_4x6_sample.json in Resources */,
+				1C892D588A880BFF40FCB468 /* single_4x6_sample.json in Resources */,
 				561941965713653E291CA199 /* sample_overlay.png in Resources */,
 				47C0810E011882CD98EA8E29 /* sample_event_manifest.json in Resources */,
 				8D928672FBF482D428C15041 /* demo_event_manifest.json in Resources */,
@@ -470,6 +473,7 @@
 				E25577655F3B0135E0A73330 /* TemplateLoader.swift in Sources */,
 				D87E11BA0AEE85580F334CDB /* TemplateCompositor.swift in Sources */,
 				FB3E667F5113D412B40631E3 /* EventManifestLoader.swift in Sources */,
+				ABC0145AD5A88FF9891AF3E1 /* TemplateNaming.swift in Sources */,
 				430B20FB15F66B76474F2DB3 /* BoothContentPaths.swift in Sources */,
 				D5F4EABE3A8A4064805F2955 /* BoothContentSeeder.swift in Sources */,
 				E7D6A4087BD2417997C189C0 /* PoseAssetLoader.swift in Sources */,

@@ -20,6 +20,8 @@ struct EventManifestValidation: Sendable {
 }
 
 struct EventManifestLoader: Sendable {
+    private let templateLoader = TemplateLoader()
+
     func load(eventId: String) throws -> EventManifest {
         let url = BoothContentPaths.manifestURL(eventId: eventId)
         guard FileManager.default.fileExists(atPath: url.path) else {
@@ -41,25 +43,40 @@ struct EventManifestLoader: Sendable {
     func validate(_ manifest: EventManifest) -> EventManifestValidation {
         var result = EventManifestValidation()
 
+        for entry in manifest.templates {
+            appendCatalogEntryValidation(entry, manifest: manifest, into: &result)
+        }
+
         for mode in manifest.enabledCaptureModes {
             let listed = manifest.templates.filter { $0.captureMode == mode }
-            let resolved: TemplateCatalogEntry?
             if listed.isEmpty {
-                resolved = manifest.defaultTemplate(for: mode)
-                if resolved == nil {
+                guard let fallback = manifest.defaultTemplate(for: mode) else {
                     result.warnings.append("No templates and no default for mode \(mode.rawValue).")
                     result.isRunnable = false
+                    continue
                 }
-            } else if listed.count == 1 {
-                resolved = listed[0]
-            } else {
-                resolved = listed.first
+                if !manifest.templates.contains(where: { $0.id == fallback.id }) {
+                    appendCatalogEntryValidation(fallback, manifest: manifest, into: &result)
+                }
             }
-            if let entry = resolved {
-                if BoothContentPaths.layoutFileURL(fileName: entry.layoutFileName, eventId: manifest.eventId) == nil {
-                    result.warnings.append("Missing layout file \(entry.layoutFileName) for mode \(mode.rawValue).")
-                    result.isRunnable = false
-                }
+        }
+
+        for (modeKey, catalogId) in manifest.defaultTemplateByMode {
+            guard let mode = EventTemplate.CaptureMode(rawValue: modeKey) else {
+                result.warnings.append("defaultTemplateByMode has unknown capture mode key \"\(modeKey)\".")
+                result.isRunnable = false
+                continue
+            }
+            guard let entry = manifest.templateCatalogEntry(id: catalogId) else {
+                result.warnings.append("defaultTemplateByMode[\(modeKey)] references missing catalog id \"\(catalogId)\".")
+                result.isRunnable = false
+                continue
+            }
+            if entry.captureMode != mode {
+                result.warnings.append(
+                    "defaultTemplateByMode[\(modeKey)] points to \"\(catalogId)\" with captureMode \(entry.captureMode.rawValue)."
+                )
+                result.isRunnable = false
             }
         }
 
@@ -78,6 +95,41 @@ struct EventManifestLoader: Sendable {
         }
 
         return result
+    }
+
+    private func appendCatalogEntryValidation(
+        _ entry: TemplateCatalogEntry,
+        manifest: EventManifest,
+        into result: inout EventManifestValidation
+    ) {
+        guard let layoutURL = BoothContentPaths.layoutFileURL(
+            fileName: entry.layoutFileName,
+            eventId: manifest.eventId
+        ) else {
+            result.warnings.append("Missing layout file \(entry.layoutFileName) for template \(entry.id).")
+            result.isRunnable = false
+            let namingOnly = TemplateNaming.validate(entry: entry, layout: nil)
+            for item in namingOnly where item.severity == .error {
+                result.warnings.append(item.message)
+            }
+            return
+        }
+
+        let layout: EventTemplate?
+        do {
+            layout = try templateLoader.loadTemplate(from: layoutURL)
+        } catch {
+            result.warnings.append("Could not read layout \(entry.layoutFileName): \(error.localizedDescription)")
+            result.isRunnable = false
+            layout = nil
+        }
+
+        for item in TemplateNaming.validate(entry: entry, layout: layout) {
+            result.warnings.append(item.message)
+            if item.severity == .error {
+                result.isRunnable = false
+            }
+        }
     }
 
     /// Choices for the current setup step (requirements §2.A; template step shows when count ≥ 1).

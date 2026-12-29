@@ -34,7 +34,7 @@
           "id": { "type": "string" },
           "layoutFileName": {
             "type": "string",
-            "description": "JSON under events/{eventId}/templates/ or shared {contentRoot}/templates/ (event path wins)"
+            "description": "Layout JSON under events/{eventId}/templates/ or shared templates/ (event wins). Must start with the catalog captureMode and underscore, e.g. single_4x6_classic.json — see docs/template_schema.json."
           },
           "captureMode": {
             "type": "string",

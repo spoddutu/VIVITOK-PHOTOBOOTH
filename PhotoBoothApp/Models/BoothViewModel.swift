@@ -142,8 +142,14 @@ final class BoothViewModel {
 
     var eventConfig: EventConfig { EventConfig.from(manifest: activeManifest) }
     var contentLibraryPath: String { BoothContentPaths.contentRoot.path }
+    var filesAppContentHint: String { BoothContentPaths.filesAppBoothContentHint }
 
-    var availableEventIds: [String] { BoothContentPaths.listEventIds() }
+    private(set) var contentLibraryScanGeneration = 0
+
+    var availableEventIds: [String] {
+        _ = contentLibraryScanGeneration
+        return BoothContentPaths.listEventIds()
+    }
 
     init(manifest: EventManifest? = nil) {
         BoothContentSeeder.seedIfNeeded()
@@ -512,6 +518,18 @@ final class BoothViewModel {
         }
     }
 
+    /// Rescan `Documents/BoothContent` after operators copy files via the Files app (idle only).
+    func reloadContentLibraryFromDisk() {
+        guard state == .idle else { return }
+        BoothContentPaths.prepareLibraryAtLaunch()
+        contentLibraryScanGeneration += 1
+        let ids = BoothContentPaths.listEventIds()
+        if !ids.contains(KioskSettings.activeEventId), let fallback = ids.first {
+            KioskSettings.activeEventId = fallback
+        }
+        reloadActiveEventFromSettings()
+    }
+
     func setActiveEvent(id: String) {
         guard state == .idle else { return }
         KioskSettings.activeEventId = id
@@ -527,8 +545,13 @@ final class BoothViewModel {
         var lines: [String] = []
         lines.append("Modes: \(activeManifest.enabledCaptureModes.map(\.guestDisplayName).joined(separator: ", "))")
         for mode in activeManifest.enabledCaptureModes {
-            let count = activeManifest.templates.filter { $0.captureMode == mode }.count
-            lines.append("  \(mode.guestDisplayName): \(count) template(s)")
+            let entries = activeManifest.templates.filter { $0.captureMode == mode }
+            if entries.isEmpty {
+                lines.append("  \(mode.guestDisplayName): (default only)")
+            } else {
+                let names = entries.map(\.displayName).joined(separator: ", ")
+                lines.append("  \(mode.guestDisplayName): \(names)")
+            }
         }
         lines.append("Poses: \(activeManifest.poses.count)")
         let stickerCount = manifestLoader.availableStickers(manifest: activeManifest).count
@@ -570,13 +593,13 @@ final class BoothViewModel {
             enabledCaptureModes: [.grid4x6],
             templates: [
                 TemplateCatalogEntry(
-                    id: "sample-grid",
-                    layoutFileName: "sample_template.json",
+                    id: "grid_4x6-sample",
+                    layoutFileName: "grid_4x6_sample.json",
                     captureMode: .grid4x6,
                     displayName: "4-Photo Grid"
                 ),
             ],
-            defaultTemplateByMode: ["grid_4x6": "sample-grid"]
+            defaultTemplateByMode: ["grid_4x6": "grid_4x6-sample"]
         )
     }
 

@@ -15,7 +15,7 @@ struct EventConfig: Codable, Sendable, Identifiable {
     static let sample = EventConfig(
         eventId: "sample-event",
         displayName: "VIVITOK Sample",
-        templateBundleName: "sample_template",
+        templateBundleName: "grid_4x6_sample",
         galleryBaseURL: "https://yourdomain.com/s/",
         googleReviewURL: nil
     )
@@ -23,7 +23,7 @@ struct EventConfig: Codable, Sendable, Identifiable {
     static func from(manifest: EventManifest) -> EventConfig {
         let defaultEntry = manifest.defaultTemplate(for: manifest.enabledCaptureModes.first ?? .grid4x6)
             ?? manifest.templates.first
-        let bundleName = defaultEntry.map { ($0.layoutFileName as NSString).deletingPathExtension } ?? "sample_template"
+        let bundleName = defaultEntry.map { ($0.layoutFileName as NSString).deletingPathExtension } ?? "grid_4x6_sample"
         return EventConfig(
             eventId: manifest.eventId,
             displayName: manifest.displayName,
@@ -43,7 +43,7 @@ struct EventTemplate: Codable, Sendable {
     let slots: [PhotoSlot]
     let overlay: OverlayRef
 
-    enum CaptureMode: String, Codable, Sendable {
+    enum CaptureMode: String, Codable, Sendable, CaseIterable {
         case single4x6 = "single_4x6"
         case strip2x6 = "strip_2x6"
         case grid4x6 = "grid_4x6"

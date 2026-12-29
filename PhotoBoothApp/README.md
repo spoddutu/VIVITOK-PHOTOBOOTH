@@ -33,9 +33,17 @@ Simulator uses a **placeholder camera** when no AVFoundation device exists; use 
 - `UIApplication.shared.isIdleTimerDisabled = true` is set at launch (`KioskSettings`).
 - For events, enable **Settings → Accessibility → Guided Access** (or MDM Single App Mode) so guests cannot leave the app.
 
+## Event content library (Files app)
+
+On first launch the app seeds **`Documents/BoothContent/`**, visible in **Files → On My iPad → VIVITOK Booth → BoothContent**. Operators can copy manifests, templates, poses, and stickers there without Xcode. After editing files while the kiosk is **idle**, open Admin → **Reload from Files**.
+
+Layout: `events/{eventId}/manifest.json`, shared `templates/`, `poses/`, `stickers/`, plus optional per-event subfolders. See `docs/event_manifest_schema.json`.
+
+Legacy installs under Application Support are migrated once on upgrade.
+
 ## Bundled template
 
-- `Templates/Resources/sample_template.json` — 1200×1800 canvas, four slots.
+- `Templates/Resources/grid_4x6_sample.json` — 1200×1800 canvas, four slots (`grid_4x6_*` naming).
 - `Templates/Resources/sample_overlay.png` — transparent PNG frame drawn on top during compositing (`TemplateCompositor`, off main actor).
 
 ## Voice (Phase 4)
