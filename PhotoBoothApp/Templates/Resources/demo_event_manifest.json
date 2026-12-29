@@ -6,11 +6,18 @@
   "enabledCaptureModes": ["single_4x6", "grid_4x6"],
   "templates": [
     {
-      "id": "single_4x6-sample",
-      "layoutFileName": "single_4x6_sample.json",
+      "id": "single_4x6-template1",
+      "layoutFileName": "single_4x6_template1.json",
       "captureMode": "single_4x6",
-      "displayName": "Classic Postcard",
-      "voiceAliases": ["postcard", "single"]
+      "displayName": "Template 1",
+      "voiceAliases": ["postcard", "single", "template one", "option one"]
+    },
+    {
+      "id": "single_4x6-template2",
+      "layoutFileName": "single_4x6_template2.json",
+      "captureMode": "single_4x6",
+      "displayName": "Template 2",
+      "voiceAliases": ["template two", "option two", "birthday"]
     },
     {
       "id": "grid_4x6-sample",
@@ -21,9 +28,8 @@
     }
   ],
   "defaultTemplateByMode": {
-    "single_4x6": "single_4x6-sample",
-    "grid_4x6": "grid_4x6-sample",
-    "strip_2x6": "grid_4x6-sample"
+    "single_4x6": "single_4x6-template1",
+    "grid_4x6": "grid_4x6-sample"
   },
   "stickersEnabled": true,
   "maxStickersPerRound": 15,

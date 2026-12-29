@@ -77,7 +77,11 @@
 		771DC4F45CF5B39883D738F4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C95F9A425CE250A2F17DF2F2 /* Assets.xcassets */; };
 		F8F545E985E739621A9136AA /* grid_4x6_sample.json in Resources */ = {isa = PBXBuildFile; fileRef = 251F230F12FAF0F583AEB80B /* grid_4x6_sample.json */; };
 		1C892D588A880BFF40FCB468 /* single_4x6_sample.json in Resources */ = {isa = PBXBuildFile; fileRef = C7BFE05FF9DB425B9FF0280B /* single_4x6_sample.json */; };
+		28FB582C466AC76FDFC25692 /* single_4x6_template1.json in Resources */ = {isa = PBXBuildFile; fileRef = EEC0DE49047B065CAB4DDF9F /* single_4x6_template1.json */; };
+		29DC6367DB24CB47225B0167 /* single_4x6_template2.json in Resources */ = {isa = PBXBuildFile; fileRef = 025FDE5CCD36CF460A47F511 /* single_4x6_template2.json */; };
 		561941965713653E291CA199 /* sample_overlay.png in Resources */ = {isa = PBXBuildFile; fileRef = 3B2811FD30020E0540CC199A /* sample_overlay.png */; };
+		4B074617643EED39C6569ECB /* single_4x6-template1.png in Resources */ = {isa = PBXBuildFile; fileRef = 125A03D7F0923657253C0554 /* single_4x6-template1.png */; };
+		82351DBB5240CCFFDD74D13D /* single_4x6-template2.png in Resources */ = {isa = PBXBuildFile; fileRef = 68C3F298A74F236730C93EFF /* single_4x6-template2.png */; };
 		47C0810E011882CD98EA8E29 /* sample_event_manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 5E533C940F8609E5A4CEB2B0 /* sample_event_manifest.json */; };
 		8D928672FBF482D428C15041 /* demo_event_manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 24C249B0FFAEDBE0635D46C5 /* demo_event_manifest.json */; };
 		D27344CE7B8869578B26A343 /* pose_peace.png in Resources */ = {isa = PBXBuildFile; fileRef = 228250DB68F7F1D7843C7F02 /* pose_peace.png */; };
@@ -159,7 +163,11 @@
 		C95F9A425CE250A2F17DF2F2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		251F230F12FAF0F583AEB80B /* grid_4x6_sample.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = grid_4x6_sample.json; sourceTree = "<group>"; };
 		C7BFE05FF9DB425B9FF0280B /* single_4x6_sample.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = single_4x6_sample.json; sourceTree = "<group>"; };
+		EEC0DE49047B065CAB4DDF9F /* single_4x6_template1.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = single_4x6_template1.json; sourceTree = "<group>"; };
+		025FDE5CCD36CF460A47F511 /* single_4x6_template2.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = single_4x6_template2.json; sourceTree = "<group>"; };
 		3B2811FD30020E0540CC199A /* sample_overlay.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = sample_overlay.png; sourceTree = "<group>"; };
+		125A03D7F0923657253C0554 /* single_4x6-template1.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = single_4x6-template1.png; sourceTree = "<group>"; };
+		68C3F298A74F236730C93EFF /* single_4x6-template2.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = single_4x6-template2.png; sourceTree = "<group>"; };
 		5E533C940F8609E5A4CEB2B0 /* sample_event_manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = sample_event_manifest.json; sourceTree = "<group>"; };
 		24C249B0FFAEDBE0635D46C5 /* demo_event_manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = demo_event_manifest.json; sourceTree = "<group>"; };
 		228250DB68F7F1D7843C7F02 /* pose_peace.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = pose_peace.png; sourceTree = "<group>"; };
@@ -346,7 +354,11 @@
 			children = (
 				251F230F12FAF0F583AEB80B /* grid_4x6_sample.json */,
 				C7BFE05FF9DB425B9FF0280B /* single_4x6_sample.json */,
+				EEC0DE49047B065CAB4DDF9F /* single_4x6_template1.json */,
+				025FDE5CCD36CF460A47F511 /* single_4x6_template2.json */,
 				3B2811FD30020E0540CC199A /* sample_overlay.png */,
+				125A03D7F0923657253C0554 /* single_4x6-template1.png */,
+				68C3F298A74F236730C93EFF /* single_4x6-template2.png */,
 				5E533C940F8609E5A4CEB2B0 /* sample_event_manifest.json */,
 				24C249B0FFAEDBE0635D46C5 /* demo_event_manifest.json */,
 				228250DB68F7F1D7843C7F02 /* pose_peace.png */,
@@ -423,7 +435,11 @@
 				771DC4F45CF5B39883D738F4 /* Assets.xcassets in Resources */,
 				F8F545E985E739621A9136AA /* grid_4x6_sample.json in Resources */,
 				1C892D588A880BFF40FCB468 /* single_4x6_sample.json in Resources */,
+				28FB582C466AC76FDFC25692 /* single_4x6_template1.json in Resources */,
+				29DC6367DB24CB47225B0167 /* single_4x6_template2.json in Resources */,
 				561941965713653E291CA199 /* sample_overlay.png in Resources */,
+				4B074617643EED39C6569ECB /* single_4x6-template1.png in Resources */,
+				82351DBB5240CCFFDD74D13D /* single_4x6-template2.png in Resources */,
 				47C0810E011882CD98EA8E29 /* sample_event_manifest.json in Resources */,
 				8D928672FBF482D428C15041 /* demo_event_manifest.json in Resources */,
 				D27344CE7B8869578B26A343 /* pose_peace.png in Resources */,

@@ -87,9 +87,9 @@ actor TemplateCompositor {
                 named: template.overlay.assetPath,
                 templatesDirectory: templatesDirectory,
                 eventId: eventId
-            ),
-               let cgOverlay = overlay.cgImage {
-                ctx.cgContext.draw(cgOverlay, in: CGRect(x: 0, y: 0, width: width, height: height))
+            ) {
+                // UIImage.draw matches slot photos; raw CGContext.draw flips vertically in this renderer.
+                overlay.draw(in: CGRect(x: 0, y: 0, width: width, height: height))
             }
         }
         return composed

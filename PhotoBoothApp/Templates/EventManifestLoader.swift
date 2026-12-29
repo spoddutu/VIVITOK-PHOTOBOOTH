@@ -76,7 +76,9 @@ struct EventManifestLoader: Sendable {
                 result.warnings.append(
                     "defaultTemplateByMode[\(modeKey)] points to \"\(catalogId)\" with captureMode \(entry.captureMode.rawValue)."
                 )
-                result.isRunnable = false
+                if manifest.enabledCaptureModes.contains(mode) {
+                    result.isRunnable = false
+                }
             }
         }
 

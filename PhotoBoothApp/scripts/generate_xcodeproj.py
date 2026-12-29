@@ -87,7 +87,11 @@ RESOURCES = [
     "Resources/Assets.xcassets",
     "Templates/Resources/grid_4x6_sample.json",
     "Templates/Resources/single_4x6_sample.json",
+    "Templates/Resources/single_4x6_template1.json",
+    "Templates/Resources/single_4x6_template2.json",
     "Templates/Resources/sample_overlay.png",
+    "Templates/Resources/single_4x6-template1.png",
+    "Templates/Resources/single_4x6-template2.png",
     "Templates/Resources/sample_event_manifest.json",
     "Templates/Resources/demo_event_manifest.json",
     "Templates/Resources/pose_peace.png",
@@ -141,6 +145,8 @@ def main() -> None:
             return f'\t\t{fid} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = text.json; path = {name}; sourceTree = "<group>"; }};'
         if path.endswith(".png"):
             return f'\t\t{fid} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = image.png; path = {name}; sourceTree = "<group>"; }};'
+        if path.endswith(".jpeg") or path.endswith(".jpg"):
+            return f'\t\t{fid} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = image.jpeg; path = {name}; sourceTree = "<group>"; }};'
         return f'\t\t{fid} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = {name}; sourceTree = "<group>"; }};'
 
     groups = {
