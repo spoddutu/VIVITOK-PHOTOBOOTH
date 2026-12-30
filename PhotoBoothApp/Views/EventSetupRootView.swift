@@ -8,6 +8,8 @@ struct EventSetupRootView: View {
     @State private var showWizard = false
     @State private var showReindexAlert = false
     @State private var reindexTargetId: String?
+    @State private var showDeleteEventAlert = false
+    @State private var deleteEventTargetId: String?
 
     init(boothViewModel: BoothViewModel) {
         self.boothViewModel = boothViewModel
@@ -53,11 +55,21 @@ struct EventSetupRootView: View {
                             }
                             .buttonStyle(.borderless)
                         }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            if eventId != KioskSettings.activeEventId {
+                                Button(role: .destructive) {
+                                    deleteEventTargetId = eventId
+                                    showDeleteEventAlert = true
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                            }
+                        }
                     }
                 } header: {
                     Text("On device")
                 } footer: {
-                    Text("Events live at events/{eventId}/manifest.json under BoothContent.")
+                    Text("Events live at events/{eventId}/manifest.json under BoothContent. Swipe to delete inactive events.")
                 }
             }
             .navigationTitle("Events")
@@ -67,10 +79,29 @@ struct EventSetupRootView: View {
                 }
             }
             .onAppear { setupModel.refreshEventIds() }
+            .alert("Could not delete event", isPresented: deleteErrorPresented) {
+                Button("OK", role: .cancel) { setupModel.saveErrorMessage = nil }
+            } message: {
+                Text(setupModel.saveErrorMessage ?? "")
+            }
             .fullScreenCover(isPresented: $showWizard) {
                 EventSetupWizardView(setupModel: setupModel) {
                     showWizard = false
                     setupModel.refreshEventIds()
+                }
+            }
+            .alert("Delete event?", isPresented: $showDeleteEventAlert) {
+                Button("Cancel", role: .cancel) {}
+                Button("Delete", role: .destructive) {
+                    guard let id = deleteEventTargetId else { return }
+                    Task {
+                        _ = await setupModel.deleteEvent(eventId: id)
+                        deleteEventTargetId = nil
+                    }
+                }
+            } message: {
+                if let id = deleteEventTargetId {
+                    Text("Permanently removes events/\(id)/ and all templates, poses, and stickers for that event. The active event cannot be deleted.")
                 }
             }
             .alert("Reindex from folder?", isPresented: $showReindexAlert) {
@@ -89,5 +120,12 @@ struct EventSetupRootView: View {
                 }
             }
         }
+    }
+
+    private var deleteErrorPresented: Binding<Bool> {
+        Binding(
+            get: { setupModel.saveErrorMessage != nil },
+            set: { if !$0 { setupModel.saveErrorMessage = nil } }
+        )
     }
 }

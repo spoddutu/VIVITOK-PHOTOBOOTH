@@ -25,6 +25,18 @@ Recommended overlay size: **1200×1800 px** transparent PNG aligned to VIVITOK s
 
 From **Manage events**, tap **Edit** on an existing event. Event ID is fixed after creation.
 
+## Swipe to delete
+
+| Where | Action |
+| --- | --- |
+| **Manage events** | Swipe an inactive event → **Delete** (not available for the **active** event). |
+| **Templates** (step 3) | Swipe a template → **Delete**, then **Save event**. Per-event layout JSON and overlays only—not shared `BoothContent/templates/`. |
+| **Template editor → Overlay** | Swipe the overlay row → **Delete**. |
+| **Poses** (step 4) | Swipe a pose → **Delete**, then **Save event**. |
+| **Stickers** (step 5) | Swipe a sticker → **Delete**, then **Save event**. |
+
+Unsaved imports are removed immediately from the draft. Saved files under `events/{eventId}/` are removed when you **Save event** (poses/stickers/templates/overlays for that event).
+
 ## Reindex from folder
 
 Use when you copied files via the Files app:

@@ -16,6 +16,8 @@ final class EventSetupViewModel {
     private let persistence = EventSetupPersistence()
     private let indexer = BoothContentIndexer()
     private weak var boothViewModel: BoothViewModel?
+    /// Manifest on disk when edit began; used to prune removed per-event template files on save.
+    private var manifestSnapshotBeforeEdit: EventManifest?
 
     init(draft: EventSetupDraft = .emptyNew(), boothViewModel: BoothViewModel? = nil) {
         self.draft = draft
@@ -46,12 +48,14 @@ final class EventSetupViewModel {
 
     func loadForEdit(eventId: String) {
         guard let manifest = try? manifestLoader.load(eventId: eventId) else { return }
+        manifestSnapshotBeforeEdit = manifest
         draft = EventSetupDraft.from(manifest: manifest)
         currentStep = 0
         refreshValidation()
     }
 
     func beginNewEvent() {
+        manifestSnapshotBeforeEdit = nil
         draft = .emptyNew()
         currentStep = 0
         refreshValidation()
@@ -146,9 +150,14 @@ final class EventSetupViewModel {
         ensureDefaultTemplates()
 
         do {
-            _ = try await Task.detached { try self.persistence.save(self.draft) }.value
+            let snapshot = manifestSnapshotBeforeEdit
+            let savedDraft = draft
+            _ = try await Task.detached {
+                try self.persistence.save(savedDraft, previousManifest: snapshot)
+            }.value
             await MainActor.run {
                 draft.isEditingExisting = true
+                manifestSnapshotBeforeEdit = draft.toManifest()
                 if draft.setActiveAfterSave {
                     boothViewModel?.setActiveEvent(id: draft.eventId)
                 }
@@ -183,5 +192,39 @@ final class EventSetupViewModel {
 
     func voiceAliasesJoined(_ aliases: [String]) -> String {
         aliases.joined(separator: ", ")
+    }
+
+    func deleteEvent(eventId: String) async -> Bool {
+        let isIdle = await MainActor.run { boothViewModel?.state == .idle }
+        guard isIdle else {
+            await MainActor.run {
+                saveErrorMessage = "Delete is only allowed while the booth is idle."
+            }
+            return false
+        }
+        guard eventId != KioskSettings.activeEventId else {
+            await MainActor.run {
+                saveErrorMessage = BoothEventDeletionError.cannotDeleteActiveEvent.localizedDescription
+            }
+            return false
+        }
+
+        do {
+            let activeId = KioskSettings.activeEventId
+            try await Task.detached {
+                try BoothEventDeletion().deleteEvent(eventId: eventId, activeEventId: activeId)
+            }.value
+            await MainActor.run {
+                saveErrorMessage = nil
+                boothViewModel?.reloadContentLibraryFromDisk()
+                refreshEventIds()
+            }
+            return true
+        } catch {
+            await MainActor.run {
+                saveErrorMessage = error.localizedDescription
+            }
+            return false
+        }
     }
 }

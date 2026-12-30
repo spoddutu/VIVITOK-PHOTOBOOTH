@@ -51,6 +51,10 @@
 		742DC84F33F8B9FA0D94B359 /* EventAssetImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0AFD2CC6733BB96EC6ACD8B /* EventAssetImporter.swift */; };
 		166D795E84450E01AC094B6D /* BoothContentIndexer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C238CE7F27139973E8CD6E2A /* BoothContentIndexer.swift */; };
 		E7B2F7B3269A68ADDC8652CC /* EventSetupPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAA8283E03C485496DAE9878 /* EventSetupPersistence.swift */; };
+		562C699F9FE7BCDBF5EBEDB3 /* EventTemplateAssetPruner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 956F00D3C4C3F1D1D2171F7B /* EventTemplateAssetPruner.swift */; };
+		596ADF43EC47023E24A624F8 /* EventPoseStickerAssetPruner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 536C33CE23779E019527E81A /* EventPoseStickerAssetPruner.swift */; };
+		491082A19FF44ED9773B9E68 /* EventPendingImportFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = E572156E3BA709460517F2AE /* EventPendingImportFiles.swift */; };
+		E9F3964CCD38C24578CC6323 /* BoothEventDeletion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F7C207EA8A3D11C59B34A8E /* BoothEventDeletion.swift */; };
 		49CA4FC0E5FC5DA15308842C /* StyleProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0C0D4DFBF5CE62758B32887 /* StyleProvider.swift */; };
 		B180DB645DB6E4187560AFA6 /* EditorAdjustments.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6174A75C1751F196C9CB0B8 /* EditorAdjustments.swift */; };
 		782395A59FDBA4EB6802E10B /* CoreImageStyleProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7D7C45144E0C893E3913C65 /* CoreImageStyleProvider.swift */; };
@@ -84,6 +88,7 @@
 		BF609117F7527B07AF9C1AE6 /* EventSetupWizardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF45A9A291A865DCA7E5C6E4 /* EventSetupWizardView.swift */; };
 		CDF90398C53C5B5FDEFDB8AC /* EventSetupStepViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7685E9AF31EB2DB578349405 /* EventSetupStepViews.swift */; };
 		8CA6087453D2B3FCCFF46E00 /* EventSetupTemplateEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9798F434791B404652A87632 /* EventSetupTemplateEditorSheet.swift */; };
+		103138A04AEE13ED1BFF475E /* BoothOverlayDocumentPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = C057ACD8AE5147B38360E87B /* BoothOverlayDocumentPicker.swift */; };
 		CCD12AEA837655ED2C4FC4C7 /* ListeningStatusPill.swift in Sources */ = {isa = PBXBuildFile; fileRef = C99A85A9C085B0BAAD768258 /* ListeningStatusPill.swift */; };
 		771DC4F45CF5B39883D738F4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C95F9A425CE250A2F17DF2F2 /* Assets.xcassets */; };
 		F8F545E985E739621A9136AA /* grid_4x6_sample.json in Resources */ = {isa = PBXBuildFile; fileRef = 251F230F12FAF0F583AEB80B /* grid_4x6_sample.json */; };
@@ -149,6 +154,10 @@
 		F0AFD2CC6733BB96EC6ACD8B /* EventAssetImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventAssetImporter.swift; sourceTree = "<group>"; };
 		C238CE7F27139973E8CD6E2A /* BoothContentIndexer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoothContentIndexer.swift; sourceTree = "<group>"; };
 		EAA8283E03C485496DAE9878 /* EventSetupPersistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventSetupPersistence.swift; sourceTree = "<group>"; };
+		956F00D3C4C3F1D1D2171F7B /* EventTemplateAssetPruner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventTemplateAssetPruner.swift; sourceTree = "<group>"; };
+		536C33CE23779E019527E81A /* EventPoseStickerAssetPruner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventPoseStickerAssetPruner.swift; sourceTree = "<group>"; };
+		E572156E3BA709460517F2AE /* EventPendingImportFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventPendingImportFiles.swift; sourceTree = "<group>"; };
+		2F7C207EA8A3D11C59B34A8E /* BoothEventDeletion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoothEventDeletion.swift; sourceTree = "<group>"; };
 		E0C0D4DFBF5CE62758B32887 /* StyleProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StyleProvider.swift; sourceTree = "<group>"; };
 		B6174A75C1751F196C9CB0B8 /* EditorAdjustments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorAdjustments.swift; sourceTree = "<group>"; };
 		A7D7C45144E0C893E3913C65 /* CoreImageStyleProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreImageStyleProvider.swift; sourceTree = "<group>"; };
@@ -182,6 +191,7 @@
 		DF45A9A291A865DCA7E5C6E4 /* EventSetupWizardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventSetupWizardView.swift; sourceTree = "<group>"; };
 		7685E9AF31EB2DB578349405 /* EventSetupStepViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventSetupStepViews.swift; sourceTree = "<group>"; };
 		9798F434791B404652A87632 /* EventSetupTemplateEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventSetupTemplateEditorSheet.swift; sourceTree = "<group>"; };
+		C057ACD8AE5147B38360E87B /* BoothOverlayDocumentPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoothOverlayDocumentPicker.swift; sourceTree = "<group>"; };
 		C99A85A9C085B0BAAD768258 /* ListeningStatusPill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListeningStatusPill.swift; sourceTree = "<group>"; };
 		C95F9A425CE250A2F17DF2F2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		251F230F12FAF0F583AEB80B /* grid_4x6_sample.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = grid_4x6_sample.json; sourceTree = "<group>"; };
@@ -309,6 +319,10 @@
 				F0AFD2CC6733BB96EC6ACD8B /* EventAssetImporter.swift */,
 				C238CE7F27139973E8CD6E2A /* BoothContentIndexer.swift */,
 				EAA8283E03C485496DAE9878 /* EventSetupPersistence.swift */,
+				956F00D3C4C3F1D1D2171F7B /* EventTemplateAssetPruner.swift */,
+				536C33CE23779E019527E81A /* EventPoseStickerAssetPruner.swift */,
+				E572156E3BA709460517F2AE /* EventPendingImportFiles.swift */,
+				2F7C207EA8A3D11C59B34A8E /* BoothEventDeletion.swift */,
 				F8E00011A3946D823B5BC5B9 /* Resources */,
 			);
 			path = Templates;
@@ -371,6 +385,7 @@
 				DF45A9A291A865DCA7E5C6E4 /* EventSetupWizardView.swift */,
 				7685E9AF31EB2DB578349405 /* EventSetupStepViews.swift */,
 				9798F434791B404652A87632 /* EventSetupTemplateEditorSheet.swift */,
+				C057ACD8AE5147B38360E87B /* BoothOverlayDocumentPicker.swift */,
 				C99A85A9C085B0BAAD768258 /* ListeningStatusPill.swift */,
 			);
 			path = Views;
@@ -538,6 +553,10 @@
 				742DC84F33F8B9FA0D94B359 /* EventAssetImporter.swift in Sources */,
 				166D795E84450E01AC094B6D /* BoothContentIndexer.swift in Sources */,
 				E7B2F7B3269A68ADDC8652CC /* EventSetupPersistence.swift in Sources */,
+				562C699F9FE7BCDBF5EBEDB3 /* EventTemplateAssetPruner.swift in Sources */,
+				596ADF43EC47023E24A624F8 /* EventPoseStickerAssetPruner.swift in Sources */,
+				491082A19FF44ED9773B9E68 /* EventPendingImportFiles.swift in Sources */,
+				E9F3964CCD38C24578CC6323 /* BoothEventDeletion.swift in Sources */,
 				49CA4FC0E5FC5DA15308842C /* StyleProvider.swift in Sources */,
 				B180DB645DB6E4187560AFA6 /* EditorAdjustments.swift in Sources */,
 				782395A59FDBA4EB6802E10B /* CoreImageStyleProvider.swift in Sources */,
@@ -571,6 +590,7 @@
 				BF609117F7527B07AF9C1AE6 /* EventSetupWizardView.swift in Sources */,
 				CDF90398C53C5B5FDEFDB8AC /* EventSetupStepViews.swift in Sources */,
 				8CA6087453D2B3FCCFF46E00 /* EventSetupTemplateEditorSheet.swift in Sources */,
+				103138A04AEE13ED1BFF475E /* BoothOverlayDocumentPicker.swift in Sources */,
 				CCD12AEA837655ED2C4FC4C7 /* ListeningStatusPill.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

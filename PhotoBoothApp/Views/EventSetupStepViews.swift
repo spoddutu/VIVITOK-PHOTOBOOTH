@@ -103,19 +103,23 @@ struct EventSetupTemplatesStepView: View {
     @Bindable var setupModel: EventSetupViewModel
     @State private var editingTemplate: TemplateSetupDraft?
     @State private var showEditor = false
+    @State private var editorPendingOverlayURL: URL?
+    @State private var editorOverlayFileName = ""
 
     var body: some View {
         Form {
             Section {
                 Button {
                     editingTemplate = nil
+                    editorPendingOverlayURL = nil
+                    editorOverlayFileName = ""
                     showEditor = true
                 } label: {
                     Label("Add template", systemImage: "plus")
                 }
             }
 
-            Section("Templates") {
+            Section {
                 if setupModel.draft.templates.isEmpty {
                     Text("No templates yet. Add at least one layout per enabled mode guests should pick from.")
                         .foregroundStyle(.secondary)
@@ -128,7 +132,7 @@ struct EventSetupTemplatesStepView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    .swipeActions {
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         Button(role: .destructive) {
                             removeTemplate(template)
                         } label: {
@@ -137,9 +141,17 @@ struct EventSetupTemplatesStepView: View {
                     }
                     .onTapGesture {
                         editingTemplate = template
+                        editorPendingOverlayURL = template.pendingOverlaySourceURL
+                        editorOverlayFileName = template.overlayFileName
+                            ?? template.pendingOverlaySourceURL?.lastPathComponent
+                            ?? ""
                         showEditor = true
                     }
                 }
+            } header: {
+                Text("Templates")
+            } footer: {
+                Text("Swipe to delete a template, then save the event. Deletes layout JSON and overlays under this event's folder only—not shared BoothContent/templates.")
             }
 
             if !setupModel.draft.enabledCaptureModes.isEmpty {
@@ -158,7 +170,9 @@ struct EventSetupTemplatesStepView: View {
         .sheet(isPresented: $showEditor) {
             EventSetupTemplateEditorSheet(
                 setupModel: setupModel,
-                existing: editingTemplate
+                existing: editingTemplate,
+                pendingOverlayURL: $editorPendingOverlayURL,
+                overlayFileName: $editorOverlayFileName
             ) { saved in
                 upsertTemplate(saved)
                 showEditor = false
@@ -178,6 +192,7 @@ struct EventSetupTemplatesStepView: View {
     }
 
     private func removeTemplate(_ template: TemplateSetupDraft) {
+        EventPendingImportFiles.removeTemporaryImport(at: template.pendingOverlaySourceURL)
         setupModel.draft.templates.removeAll { $0.id == template.id }
         for mode in EventTemplate.CaptureMode.allCases {
             if setupModel.draft.defaultTemplateByMode[mode] == template.id {
@@ -195,6 +210,7 @@ struct EventSetupTemplatesStepView: View {
             setupModel.draft.templates.append(template)
         }
     }
+
 }
 
 // MARK: - Step 4
@@ -210,7 +226,7 @@ struct EventSetupPosesStepView: View {
                     Label("Import pose images", systemImage: "photo.on.rectangle.angled")
                 }
             }
-            Section("Poses") {
+            Section {
                 if setupModel.draft.poses.isEmpty {
                     Text("Optional. Skip if you do not want a pose gallery.")
                         .foregroundStyle(.secondary)
@@ -223,16 +239,29 @@ struct EventSetupPosesStepView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        Button(role: .destructive) {
+                            removePose(id: pose.id, pendingURL: pose.pendingImportURL)
+                        } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                    }
                 }
-                .onDelete { indexSet in
-                    setupModel.draft.poses.remove(atOffsets: indexSet)
-                    setupModel.refreshValidation()
-                }
+            } header: {
+                Text("Poses")
+            } footer: {
+                Text("Swipe to delete. Save the event to remove files from this event's poses folder.")
             }
         }
         .onChange(of: pickerItems) { _, items in
             Task { await importPoses(from: items) }
         }
+    }
+
+    private func removePose(id: String, pendingURL: URL?) {
+        EventPendingImportFiles.removeTemporaryImport(at: pendingURL)
+        setupModel.draft.poses.removeAll { $0.id == id }
+        setupModel.refreshValidation()
     }
 
     private func importPoses(from items: [PhotosPickerItem]) async {
@@ -281,7 +310,11 @@ struct EventSetupStickersStepView: View {
                 }
                 .disabled(!setupModel.draft.stickersEnabled)
             }
-            Section("Stickers") {
+            Section {
+                if setupModel.draft.stickers.isEmpty {
+                    Text("Optional. Import PNG stickers guests can place on composites.")
+                        .foregroundStyle(.secondary)
+                }
                 ForEach($setupModel.draft.stickers) { $sticker in
                     VStack(alignment: .leading, spacing: 8) {
                         TextField("Title", text: $sticker.displayTitle)
@@ -295,15 +328,28 @@ struct EventSetupStickersStepView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        Button(role: .destructive) {
+                            removeSticker(id: sticker.id, pendingURL: sticker.pendingImportURL)
+                        } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                    }
                 }
-                .onDelete { indexSet in
-                    setupModel.draft.stickers.remove(atOffsets: indexSet)
-                }
+            } header: {
+                Text("Stickers")
+            } footer: {
+                Text("Swipe to delete. Save the event to remove files from this event's stickers folder.")
             }
         }
         .onChange(of: pickerItems) { _, items in
             Task { await importStickers(from: items) }
         }
+    }
+
+    private func removeSticker(id: String, pendingURL: URL?) {
+        EventPendingImportFiles.removeTemporaryImport(at: pendingURL)
+        setupModel.draft.stickers.removeAll { $0.id == id }
     }
 
     private func importStickers(from items: [PhotosPickerItem]) async {

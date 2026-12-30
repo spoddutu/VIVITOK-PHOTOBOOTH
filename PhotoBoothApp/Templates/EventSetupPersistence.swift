@@ -19,9 +19,21 @@ struct EventSetupPersistence: Sendable {
     private let writer = EventManifestWriter()
     private let importer = EventAssetImporter()
     private let templateLoader = TemplateLoader()
+    private let templatePruner = EventTemplateAssetPruner()
+    private let poseStickerPruner = EventPoseStickerAssetPruner()
 
-    func save(_ draft: EventSetupDraft) throws -> EventManifest {
+    func save(_ draft: EventSetupDraft, previousManifest: EventManifest?) throws -> EventManifest {
         try writer.ensureEventTree(eventId: draft.eventId)
+        templatePruner.pruneAfterCatalogChange(
+            eventId: draft.eventId,
+            previousManifest: previousManifest,
+            newDraft: draft
+        )
+        poseStickerPruner.pruneAfterCatalogChange(
+            eventId: draft.eventId,
+            previousManifest: previousManifest,
+            newDraft: draft
+        )
         try persistTemplates(draft)
         try persistPoses(draft)
         try persistStickers(draft)

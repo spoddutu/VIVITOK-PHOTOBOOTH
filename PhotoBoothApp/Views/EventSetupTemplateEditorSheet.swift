@@ -1,13 +1,15 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct EventSetupTemplateEditorSheet: View {
     @Bindable var setupModel: EventSetupViewModel
     let existing: TemplateSetupDraft?
+    @Binding var pendingOverlayURL: URL?
+    @Binding var overlayFileName: String
     var onSave: (TemplateSetupDraft) -> Void
 
     @Environment(\.dismiss) private var dismiss
 
+    @State private var showBoothOverlayPicker = false
     @State private var useExistingLayout = false
     @State private var catalogId = ""
     @State private var displayName = ""
@@ -15,9 +17,6 @@ struct EventSetupTemplateEditorSheet: View {
     @State private var captureMode: EventTemplate.CaptureMode = .single4x6
     @State private var preset: LayoutPreset = .singleOneSlot
     @State private var linkedLayoutFileName = ""
-    @State private var overlayFileName = ""
-    @State private var pendingOverlayURL: URL?
-    @State private var showOverlayImporter = false
 
     var body: some View {
         NavigationStack {
@@ -62,19 +61,44 @@ struct EventSetupTemplateEditorSheet: View {
                     }
                 }
 
-                Section("Overlay PNG") {
-                    Button("Choose overlay image") { showOverlayImporter = true }
-                    if let pendingOverlayURL {
-                        Text(pendingOverlayURL.lastPathComponent)
-                            .font(.footnote)
-                    } else if !overlayFileName.isEmpty {
-                        Text(overlayFileName)
-                            .font(.footnote)
+                Section {
+                    Button {
+                        showBoothOverlayPicker = true
+                    } label: {
+                        Label("Choose from BoothContent", systemImage: "folder")
                     }
-                    Text("Recommended 1200×1800 px transparent PNG.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    if hasOverlaySelection {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(overlayDisplayName)
+                                .font(.body)
+                            Text("Overlay PNG")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                            Button(role: .destructive) {
+                                clearOverlaySelection()
+                            } label: {
+                                Label("Delete", systemImage: "trash")
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Overlay PNG")
+                } footer: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Opens \(BoothContentPaths.filesAppBoothContentHint) (templates for this event when available).")
+                        Text("Recommended 1200×1800 px transparent PNG. Swipe overlay to remove.")
+                    }
                 }
+            }
+            .background {
+                BoothOverlayDocumentPicker(
+                    isPresented: $showBoothOverlayPicker,
+                    directoryURL: overlayPickerDirectory,
+                    onPick: { url in importOverlayFromFiles(url) }
+                )
+                .frame(width: 0, height: 0)
             }
             .navigationTitle(existing == nil ? "Add template" : "Edit template")
             .toolbar {
@@ -86,17 +110,10 @@ struct EventSetupTemplateEditorSheet: View {
                         .disabled(!canSave)
                 }
             }
-            .fileImporter(
-                isPresented: $showOverlayImporter,
-                allowedContentTypes: EventAssetImporter.pngContentTypes,
-                allowsMultipleSelection: false
-            ) { result in
-                if case .success(let url) = result, let first = url.first {
-                    pendingOverlayURL = first
-                    overlayFileName = first.lastPathComponent
-                }
+            .onAppear {
+                loadExisting()
+                alignCaptureModeWithEnabledModes()
             }
-            .onAppear { loadExisting() }
             .onChange(of: captureMode) { _, mode in
                 let presets = LayoutPreset.presets(for: mode)
                 if !presets.contains(preset), let first = presets.first {
@@ -106,8 +123,43 @@ struct EventSetupTemplateEditorSheet: View {
         }
     }
 
+    private var overlayPickerDirectory: URL {
+        let eventId = setupModel.draft.eventId.trimmingCharacters(in: .whitespacesAndNewlines)
+        if eventId.isEmpty {
+            return BoothContentPaths.templatesURL
+        }
+        return BoothContentPaths.eventTemplatesURL(eventId: eventId)
+    }
+
+    private func importOverlayFromFiles(_ source: URL) {
+        let accessed = source.startAccessingSecurityScopedResource()
+        defer { if accessed { source.stopAccessingSecurityScopedResource() } }
+        let importer = EventAssetImporter()
+        let fileName = importer.sanitizedPNGName(from: source)
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
+        try? FileManager.default.removeItem(at: temp)
+        guard (try? FileManager.default.copyItem(at: source, to: temp)) != nil else { return }
+        pendingOverlayURL = temp
+        overlayFileName = fileName
+    }
+
     private var availableLayouts: [String] {
         BoothContentPaths.listLayoutJSONFileNames(eventId: setupModel.draft.eventId)
+    }
+
+    private var hasOverlaySelection: Bool {
+        pendingOverlayURL != nil || !overlayFileName.isEmpty
+    }
+
+    private var overlayDisplayName: String {
+        if !overlayFileName.isEmpty { return overlayFileName }
+        return pendingOverlayURL?.lastPathComponent ?? ""
+    }
+
+    private func clearOverlaySelection() {
+        EventPendingImportFiles.removeTemporaryImport(at: pendingOverlayURL)
+        pendingOverlayURL = nil
+        overlayFileName = ""
     }
 
     private var canSave: Bool {
@@ -115,6 +167,14 @@ struct EventSetupTemplateEditorSheet: View {
             && !displayName.trimmingCharacters(in: .whitespaces).isEmpty
             && (pendingOverlayURL != nil || !overlayFileName.isEmpty)
             && (!useExistingLayout || !linkedLayoutFileName.isEmpty)
+    }
+
+    private func alignCaptureModeWithEnabledModes() {
+        let enabled = setupModel.draft.enabledCaptureModes
+        guard !enabled.isEmpty else { return }
+        if !enabled.contains(captureMode), let first = enabled.sorted(by: { $0.rawValue < $1.rawValue }).first {
+            captureMode = first
+        }
     }
 
     private func loadExisting() {
@@ -130,7 +190,7 @@ struct EventSetupTemplateEditorSheet: View {
         displayName = existing.displayName
         voiceAliasText = setupModel.voiceAliasesJoined(existing.voiceAliases)
         captureMode = existing.captureMode
-        overlayFileName = existing.overlayFileName ?? ""
+        overlayFileName = existing.overlayFileName ?? existing.pendingOverlaySourceURL?.lastPathComponent ?? ""
         pendingOverlayURL = existing.pendingOverlaySourceURL
         switch existing.layoutSource {
         case .preset(let p):
@@ -152,6 +212,10 @@ struct EventSetupTemplateEditorSheet: View {
             layoutSource = .preset(preset)
         }
 
+        let resolvedOverlayName: String? = pendingOverlayURL == nil
+            ? (overlayFileName.isEmpty ? nil : overlayFileName)
+            : nil
+
         let draft = TemplateSetupDraft(
             id: catalogId,
             captureMode: captureMode,
@@ -159,7 +223,7 @@ struct EventSetupTemplateEditorSheet: View {
             voiceAliases: setupModel.parseVoiceAliases(voiceAliasText),
             layoutFileName: layoutFileName,
             layoutSource: layoutSource,
-            overlayFileName: pendingOverlayURL == nil ? overlayFileName : nil,
+            overlayFileName: resolvedOverlayName,
             pendingOverlaySourceURL: pendingOverlayURL
         )
         onSave(draft)

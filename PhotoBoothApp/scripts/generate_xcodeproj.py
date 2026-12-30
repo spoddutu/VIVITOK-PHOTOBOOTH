@@ -53,6 +53,10 @@ SOURCES = [
     "Templates/EventAssetImporter.swift",
     "Templates/BoothContentIndexer.swift",
     "Templates/EventSetupPersistence.swift",
+    "Templates/EventTemplateAssetPruner.swift",
+    "Templates/EventPoseStickerAssetPruner.swift",
+    "Templates/EventPendingImportFiles.swift",
+    "Templates/BoothEventDeletion.swift",
     "Editor/StyleProvider.swift",
     "Editor/EditorAdjustments.swift",
     "Editor/CoreImageStyleProvider.swift",
@@ -86,6 +90,7 @@ SOURCES = [
     "Views/EventSetupWizardView.swift",
     "Views/EventSetupStepViews.swift",
     "Views/EventSetupTemplateEditorSheet.swift",
+    "Views/BoothOverlayDocumentPicker.swift",
     "Views/ListeningStatusPill.swift",
 ]
 
@@ -94,6 +99,9 @@ TEST_SOURCES = [
     "../PhotoBoothAppTests/TemplateNamingTests.swift",
     "../PhotoBoothAppTests/LayoutPresetLibraryTests.swift",
     "../PhotoBoothAppTests/BoothContentIndexerTests.swift",
+    "../PhotoBoothAppTests/EventTemplateAssetPrunerTests.swift",
+    "../PhotoBoothAppTests/EventPoseStickerAssetPrunerTests.swift",
+    "../PhotoBoothAppTests/BoothEventDeletionTests.swift",
 ]
 
 RESOURCES = [

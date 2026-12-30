@@ -81,22 +81,9 @@ struct AdminShellView: View {
                 }
 
                 Section("Print & uploads") {
-                    Stepper(
-                        "Max prints per guest session: \(KioskSettings.maxPrintsPerSession)",
-                        value: Binding(
-                            get: { KioskSettings.maxPrintsPerSession },
-                            set: { KioskSettings.bindMaxPrintsPerSession($0) }
-                        ),
-                        in: 0 ... 20
-                    )
-                    Stepper(
-                        "Max copies per print action: \(KioskSettings.maxPrintCopies)",
-                        value: Binding(
-                            get: { KioskSettings.maxPrintCopies },
-                            set: { KioskSettings.maxPrintCopies = max(1, $0) }
-                        ),
-                        in: 1 ... 10
-                    )
+                    Text("Per-event print limits are configured in Manage events (Event basics).")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     TextField("Kodak printer URL (ipp://…)", text: Binding(
                         get: { KioskSettings.kodakPrinterURLString },
                         set: { viewModel.bindPrinterURLString($0) }
