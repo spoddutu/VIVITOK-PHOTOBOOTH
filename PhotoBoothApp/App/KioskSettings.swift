@@ -6,6 +6,8 @@ enum KioskSettings {
   static var reviewEditTimeoutSeconds: Int = 40
   static let reviewEditWarningThresholdSeconds = 10
   static var reviewEditTimeoutEnabled = true
+  /// Per-slot Adjust / Filters / Crop after capture. Stickers and retake stay available when off.
+  static var postCaptureEditEnabled = true
   static var feedbackAutoResetSeconds: Int = 30
   /// 0 = no idle timeout (guest stays until they choose an action).
   static var roundCompleteIdleTimeoutSeconds: Int = 0
@@ -27,6 +29,7 @@ enum KioskSettings {
 
   private static let maxPrintsPerSessionKey = "kiosk.maxPrintsPerSession"
   private static let reviewEditTimeoutEnabledKey = "kiosk.reviewEditTimeoutEnabled"
+  private static let postCaptureEditEnabledKey = "kiosk.postCaptureEditEnabled"
   private static let reviewEditTimeoutSecondsKey = "kiosk.reviewEditTimeoutSeconds"
   private static let feedbackAutoResetSecondsKey = "kiosk.feedbackAutoResetSeconds"
   private static let roundCompleteIdleTimeoutSecondsKey = "kiosk.roundCompleteIdleTimeoutSeconds"
@@ -40,6 +43,11 @@ enum KioskSettings {
   static func bindReviewEditTimeoutEnabled(_ value: Bool) {
     reviewEditTimeoutEnabled = value
     UserDefaults.standard.set(value, forKey: reviewEditTimeoutEnabledKey)
+  }
+
+  static func bindPostCaptureEditEnabled(_ value: Bool) {
+    postCaptureEditEnabled = value
+    UserDefaults.standard.set(value, forKey: postCaptureEditEnabledKey)
   }
 
   static func bindReviewEditTimeoutSeconds(_ value: Int) {
@@ -77,6 +85,9 @@ enum KioskSettings {
   static func loadPersistedSessionTimeouts() {
     if UserDefaults.standard.object(forKey: reviewEditTimeoutEnabledKey) != nil {
       reviewEditTimeoutEnabled = UserDefaults.standard.bool(forKey: reviewEditTimeoutEnabledKey)
+    }
+    if UserDefaults.standard.object(forKey: postCaptureEditEnabledKey) != nil {
+      postCaptureEditEnabled = UserDefaults.standard.bool(forKey: postCaptureEditEnabledKey)
     }
     if UserDefaults.standard.object(forKey: reviewEditTimeoutSecondsKey) != nil {
       bindReviewEditTimeoutSeconds(UserDefaults.standard.integer(forKey: reviewEditTimeoutSecondsKey))

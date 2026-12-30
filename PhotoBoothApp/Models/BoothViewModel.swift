@@ -90,8 +90,19 @@ final class BoothViewModel {
         }
     }
 
+    var postCaptureEditEnabled = KioskSettings.postCaptureEditEnabled {
+        didSet {
+            KioskSettings.bindPostCaptureEditEnabled(postCaptureEditEnabled)
+            applyPostCaptureEditDisabledEffects()
+        }
+    }
+
     var reviewEditTimeoutEnabled = KioskSettings.reviewEditTimeoutEnabled {
         didSet { KioskSettings.bindReviewEditTimeoutEnabled(reviewEditTimeoutEnabled) }
+    }
+
+    private var effectiveReviewEditTimeoutEnabled: Bool {
+        postCaptureEditEnabled && reviewEditTimeoutEnabled
     }
 
     var reviewEditTimeoutSeconds = KioskSettings.reviewEditTimeoutSeconds {
@@ -420,6 +431,15 @@ final class BoothViewModel {
         if state == .reviewEdit, isEditorSliderDragging {
             switch intent {
             case .selectStyle, .autoEnhance, .undo:
+                return
+            default:
+                break
+            }
+        }
+
+        if state == .reviewEdit, !postCaptureEditEnabled {
+            switch intent {
+            case .beginEdit, .commitSlotEdit, .cancelSlotEdit, .selectStyle, .autoEnhance, .undo:
                 return
             default:
                 break
@@ -930,7 +950,7 @@ final class BoothViewModel {
     }
 
     func beginEditingSelectedSlot() {
-        guard state == .reviewEdit, reviewPhase == .composite else { return }
+        guard postCaptureEditEnabled, state == .reviewEdit, reviewPhase == .composite else { return }
         if let selectedReviewSlotId {
             beginEditing(slotId: selectedReviewSlotId)
         } else if let template, let first = template.orderedSlotIds.first {
@@ -939,7 +959,7 @@ final class BoothViewModel {
     }
 
     func beginEditing(slotId: String) {
-        guard state == .reviewEdit, reviewPhase == .composite, let template,
+        guard postCaptureEditEnabled, state == .reviewEdit, reviewPhase == .composite, let template,
               template.slots.contains(where: { $0.id == slotId }) else { return }
         isStickerDecorating = false
         selectedStickerInstanceId = nil
@@ -952,7 +972,7 @@ final class BoothViewModel {
     }
 
     func commitSlotEdit() {
-        guard state == .reviewEdit, case .editingSlot(let slotId) = reviewPhase else { return }
+        guard postCaptureEditEnabled, state == .reviewEdit, case .editingSlot(let slotId) = reviewPhase else { return }
         slotEditorSnapshots[slotId] = editorSnapshot
         reviewPhase = .composite
         editorUndoStack.removeAll()
@@ -1292,7 +1312,7 @@ final class BoothViewModel {
     // MARK: - Editor intents
 
     func selectStyle(id: String) {
-        guard state == .reviewEdit, case .editingSlot = reviewPhase else { return }
+        guard postCaptureEditEnabled, state == .reviewEdit, case .editingSlot = reviewPhase else { return }
         guard let style = availableStyles.first(where: { $0.id == id }) else { return }
         if !style.isAvailable {
             lastErrorMessage = "Coming soon"
@@ -1304,18 +1324,18 @@ final class BoothViewModel {
     }
 
     func updateEditorAdjustment(_ keyPath: WritableKeyPath<EditorAdjustments, Double>, value: Double) {
-        guard state == .reviewEdit, case .editingSlot = reviewPhase else { return }
+        guard postCaptureEditEnabled, state == .reviewEdit, case .editingSlot = reviewPhase else { return }
         editorSnapshot.adjustments[keyPath: keyPath] = value
         scheduleSlotPreviewRebuild(debounced: true)
     }
 
     func beginEditorAdjustmentDrag() {
-        guard state == .reviewEdit, case .editingSlot = reviewPhase else { return }
+        guard postCaptureEditEnabled, state == .reviewEdit, case .editingSlot = reviewPhase else { return }
         pushEditorUndo()
     }
 
     func updateEditorCrop(zoom: Double? = nil, offsetX: Double? = nil, offsetY: Double? = nil) {
-        guard state == .reviewEdit, case .editingSlot = reviewPhase else { return }
+        guard postCaptureEditEnabled, state == .reviewEdit, case .editingSlot = reviewPhase else { return }
         if let zoom {
             editorSnapshot.crop.zoom = min(max(zoom, 1), 4)
         }
@@ -1329,26 +1349,26 @@ final class BoothViewModel {
     }
 
     func beginCropGesture() {
-        guard state == .reviewEdit, case .editingSlot = reviewPhase else { return }
+        guard postCaptureEditEnabled, state == .reviewEdit, case .editingSlot = reviewPhase else { return }
         pushEditorUndo()
     }
 
     func resetSlotCrop() {
-        guard state == .reviewEdit, case .editingSlot = reviewPhase else { return }
+        guard postCaptureEditEnabled, state == .reviewEdit, case .editingSlot = reviewPhase else { return }
         pushEditorUndo()
         editorSnapshot.crop = .identity
         scheduleSlotPreviewRebuild()
     }
 
     func autoEnhance() {
-        guard state == .reviewEdit, case .editingSlot = reviewPhase else { return }
+        guard postCaptureEditEnabled, state == .reviewEdit, case .editingSlot = reviewPhase else { return }
         pushEditorUndo()
         editorSnapshot.autoEnhanceEnabled = true
         scheduleSlotPreviewRebuild()
     }
 
     func undoEditor() {
-        guard state == .reviewEdit, case .editingSlot = reviewPhase,
+        guard postCaptureEditEnabled, state == .reviewEdit, case .editingSlot = reviewPhase,
               let previous = editorUndoStack.popLast() else { return }
         editorSnapshot = previous
         scheduleSlotPreviewRebuild()
@@ -1654,7 +1674,7 @@ final class BoothViewModel {
 
     private func startReviewTimer() {
         stopReviewTimer()
-        guard KioskSettings.reviewEditTimeoutEnabled else { return }
+        guard effectiveReviewEditTimeoutEnabled else { return }
         reviewSecondsRemaining = KioskSettings.reviewEditTimeoutSeconds
         reviewTimerTask = Task { [weak self] in
             guard let self else { return }
@@ -1676,6 +1696,14 @@ final class BoothViewModel {
         reviewTimerTask?.cancel()
         reviewTimerTask = nil
         reviewSecondsRemaining = nil
+    }
+
+    private func applyPostCaptureEditDisabledEffects() {
+        guard !postCaptureEditEnabled else { return }
+        stopReviewTimer()
+        if case .editingSlot = reviewPhase {
+            cancelSlotEdit()
+        }
     }
 
     private func startFeedbackTimer() {
@@ -1704,7 +1732,7 @@ final class BoothViewModel {
     }
 
     private func handleReviewTimeout() async {
-        guard state == .reviewEdit else { return }
+        guard postCaptureEditEnabled, state == .reviewEdit else { return }
         stopReviewTimer()
         if case .editingSlot = reviewPhase {
             cancelSlotEdit()

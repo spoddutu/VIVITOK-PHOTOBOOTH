@@ -91,7 +91,8 @@
 - **Full-composite stickers (optional, per event):** On the template preview, **Stickers** opens a manifest-driven tray of transparent PNGs. Guests drag, pinch, and rotate stickers on the full canvas (above photos, below the template overlay). Catalog, enable flag, and limits come from the event manifest.
 - **Manual adjustments:** Non-destructive Core Image sliders/toggles — brightness, exposure, contrast, warmth, vignette; **crop/re-center** (pinch zoom + drag) locked to slot aspect ratio.
 - **Auto Enhance:** One-tap `CIImage.autoAdjustmentFilters()` for ring-light shots.
-- **Session timeout:** Configurable review/edit timer (Admin: 30–90 s, optional disable) with countdown warning (composite review and per-slot edit). On expiry: auto-save the layout (captures, committed per-slot edits, stickers), spoken hint “Time’s up — your photos are ready”, then **Nice shots!** (`roundComplete`). Uncommitted in-slot edits are discarded (same as Cancel).
+- **Session timeout:** Configurable review/edit timer (Admin: 30–90 s, optional disable) with countdown warning (composite review and per-slot edit). On expiry: auto-save the layout (captures, committed per-slot edits, stickers), spoken hint “Time’s up — your photos are ready”, then **Nice shots!** (`roundComplete`). Uncommitted in-slot edits are discarded (same as Cancel). Timer applies only when **post-capture edit** is enabled in Admin; when edit is off, guests stay on review until **Looks Good** or **Retake** (stickers remain available).
+- **Post-capture edit (Admin):** Operators may disable per-slot **Adjust / Filters / Crop** and the review/edit timer. **Retake**, composite preview, and **Stickers** stay available when edit is off.
 
 ### F. On-device filters & artistic styles (cloud AI deferred)
 

@@ -68,20 +68,28 @@ struct AdminShellView: View {
                     Toggle("Auto-capture (Vision)", isOn: $viewModel.autoCaptureEnabled)
                     Toggle("Hand-pose trigger", isOn: $viewModel.handPoseTriggerEnabled)
                     Toggle("Voice commands", isOn: $viewModel.voiceCommandsEnabled)
+                    Toggle("Post-capture edit (filters & adjust)", isOn: $viewModel.postCaptureEditEnabled)
+                    if !viewModel.postCaptureEditEnabled {
+                        Text("Guests can still retake frames, add stickers, and confirm with Looks Good. Review/edit timeout is off.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 Section("Session timeouts") {
-                    Toggle("Review / edit timeout", isOn: $viewModel.reviewEditTimeoutEnabled)
-                    if viewModel.reviewEditTimeoutEnabled {
-                        Stepper(
-                            "Review / edit: \(viewModel.reviewEditTimeoutSeconds) s",
-                            value: $viewModel.reviewEditTimeoutSeconds,
-                            in: KioskSettings.sessionTimeoutSecondsRange
-                        )
-                    } else {
-                        Text("Guests stay on review until Looks Good or Retake.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                    if viewModel.postCaptureEditEnabled {
+                        Toggle("Review / edit timeout", isOn: $viewModel.reviewEditTimeoutEnabled)
+                        if viewModel.reviewEditTimeoutEnabled {
+                            Stepper(
+                                "Review / edit: \(viewModel.reviewEditTimeoutSeconds) s",
+                                value: $viewModel.reviewEditTimeoutSeconds,
+                                in: KioskSettings.sessionTimeoutSecondsRange
+                            )
+                        } else {
+                            Text("Guests stay on review until Looks Good or Retake.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     Stepper(
                         "Feedback reset: \(viewModel.feedbackAutoResetSeconds) s",
@@ -105,7 +113,9 @@ struct AdminShellView: View {
                         in: KioskSettings.postRoundIdleTimeoutSecondsRange
                     )
                     Text(
-                        "Review timeout saves layouts (captures, committed edits, stickers). "
+                        (viewModel.postCaptureEditEnabled
+                            ? "Review timeout saves layouts (captures, committed edits, stickers). "
+                            : "With post-capture edit off, there is no review timer. ")
                             + "Idle values of 0 mean no timer — guest stays until they tap a button. "
                             + "Idle timeouts return to Tap to Start for the next guest."
                     )

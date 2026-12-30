@@ -124,9 +124,15 @@ private struct CompositeReviewView: View {
             if viewModel.isStickerDecorating {
                 Text("Tap a sticker to add it, then drag, pinch, or rotate on the layout.")
             } else if let template = viewModel.template, template.slots.count > 1 {
-                Text("Tap a photo to select it, then Edit or Retake.")
-            } else {
+                if viewModel.postCaptureEditEnabled {
+                    Text("Tap a photo to select it, then Edit or Retake.")
+                } else {
+                    Text("Tap a photo to select it, then Retake if needed, or Looks Good.")
+                }
+            } else if viewModel.postCaptureEditEnabled {
                 Text("Edit your photo or tap Looks Good when you're ready.")
+            } else {
+                Text("Add stickers if you like, or tap Looks Good when you're ready.")
             }
         }
         .font(.footnote)
@@ -153,16 +159,18 @@ private struct CompositeReviewView: View {
                 .disabled(template.slots.count > 1 && viewModel.selectedReviewSlotId == nil)
             }
 
-            Button {
-                viewModel.beginEditingSelectedSlot()
-            } label: {
-                Label("Edit", systemImage: "slider.horizontal.3")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
+            if viewModel.postCaptureEditEnabled {
+                Button {
+                    viewModel.beginEditingSelectedSlot()
+                } label: {
+                    Label("Edit", systemImage: "slider.horizontal.3")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                }
+                .buttonStyle(EditorSecondaryButtonStyle())
+                .disabled(!canEditSelection)
             }
-            .buttonStyle(EditorSecondaryButtonStyle())
-            .disabled(!canEditSelection)
 
             if viewModel.stickersFeatureEnabled {
                 Button {
