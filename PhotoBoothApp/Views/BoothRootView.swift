@@ -10,7 +10,10 @@ struct BoothRootView: View {
             Group {
                 switch viewModel.state {
                 case .idle:
-                    AttractView(eventName: viewModel.eventConfig.displayName) {
+                    AttractView(
+                        eventName: viewModel.eventConfig.displayName,
+                        rentalContactInfo: viewModel.attractRentalContactInfo
+                    ) {
                         Task { await viewModel.tapStart() }
                     }
 

@@ -32,14 +32,14 @@ final class VoiceCommandParserTests: XCTestCase {
     }
 
     func testFramingSnapPhrases() {
-        for phrase in ["take photo", "Snap please", "ready"] {
+        for phrase in ["take photo", "Snap please", "ready", "capture", "capture photo"] {
             let intent = parser.parse(text: phrase, state: .framing, context: context)
             XCTAssertEqual(intent, .snap, "Expected snap for \(phrase)")
         }
     }
 
-    func testFramingCancel() {
-        XCTAssertEqual(parser.parse(text: "cancel", state: .framing, context: context), .cancel)
+    func testFramingIgnoresCancel() {
+        XCTAssertEqual(parser.parse(text: "cancel", state: .framing, context: context), .none)
     }
 
     func testCapturingIgnoresCommands() {
@@ -130,6 +130,14 @@ final class VoiceCommandParserTests: XCTestCase {
         XCTAssertEqual(
             parser.parse(text: "take more", state: .roundComplete, context: context),
             .takeMorePhotos
+        )
+        XCTAssertEqual(
+            parser.parse(text: "yes", state: .roundComplete, context: context),
+            .takeMorePhotos
+        )
+        XCTAssertEqual(
+            parser.parse(text: "no", state: .roundComplete, context: context),
+            .finishSharing
         )
         XCTAssertEqual(
             parser.parse(text: "download", state: .roundComplete, context: context),

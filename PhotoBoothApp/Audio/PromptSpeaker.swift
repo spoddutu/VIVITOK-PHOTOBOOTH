@@ -9,6 +9,7 @@ final class PromptSpeaker: NSObject, @unchecked Sendable {
 
     private let synthesizer = AVSpeechSynthesizer()
     private let lock = NSLock()
+    private var utteranceContinuation: CheckedContinuation<Void, Never>?
 
     override init() {
         super.init()
@@ -22,7 +23,30 @@ final class PromptSpeaker: NSObject, @unchecked Sendable {
     }
 
     func speak(_ text: String) {
+        enqueueSpeak(text, waitForFinish: false)
+    }
+
+    /// Speaks one phrase and suspends until synthesis finishes or `stopSpeaking()` is called.
+    func speakAndWait(_ text: String) async {
+        await withCheckedContinuation { continuation in
+            enqueueSpeak(text, waitForFinish: true, continuation: continuation)
+        }
+    }
+
+    func stopSpeaking() {
+        synthesizer.stopSpeaking(at: .immediate)
+        resumeUtteranceWait()
+    }
+
+    private func enqueueSpeak(
+        _ text: String,
+        waitForFinish: Bool,
+        continuation: CheckedContinuation<Void, Never>? = nil
+    ) {
         lock.lock()
+        if waitForFinish {
+            utteranceContinuation = continuation
+        }
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
@@ -32,8 +56,12 @@ final class PromptSpeaker: NSObject, @unchecked Sendable {
         lock.unlock()
     }
 
-    func stopSpeaking() {
-        synthesizer.stopSpeaking(at: .immediate)
+    private func resumeUtteranceWait() {
+        lock.lock()
+        let continuation = utteranceContinuation
+        utteranceContinuation = nil
+        lock.unlock()
+        continuation?.resume()
     }
 }
 
@@ -43,10 +71,12 @@ extension PromptSpeaker: AVSpeechSynthesizerDelegate {
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        resumeUtteranceWait()
         onSpeechFinished?()
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        resumeUtteranceWait()
         onSpeechFinished?()
     }
 }

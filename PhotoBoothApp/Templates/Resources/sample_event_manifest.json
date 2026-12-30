@@ -1,6 +1,7 @@
 {
   "eventId": "sample-event",
   "displayName": "VIVITOK Sample",
+  "rentalContactInfo": "VIVITOK Photobooth Rentals\nBook at vivitok.com",
   "galleryBaseURL": "https://yourdomain.com/s/",
   "googleReviewURL": null,
   "enabledCaptureModes": ["grid_4x6"],

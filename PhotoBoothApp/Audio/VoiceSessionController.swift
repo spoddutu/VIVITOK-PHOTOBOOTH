@@ -149,6 +149,22 @@ final class VoiceSessionController {
         speaker.speak(text)
     }
 
+    /// Spoken countdown for every capture (touch, voice, or auto-capture); not gated on voice commands toggle.
+    func announceCaptureCountdown(eachTick: @escaping (Int) -> Void) async {
+        guard activeSessionId != nil else { return }
+        guard !Task.isCancelled else { return }
+        await speaker.speakAndWait("Smile")
+        for remaining in [3, 2, 1] {
+            guard !Task.isCancelled else { return }
+            eachTick(remaining)
+            await speaker.speakAndWait("\(remaining)")
+        }
+    }
+
+    func cancelCaptureAnnouncement() {
+        speaker.stopSpeaking()
+    }
+
     /// Re-apply voice audio session and restart recognition (after camera start or setup step changes).
     func ensureListeningReady() async {
         guard activeSessionId != nil, voiceEnabled else { return }

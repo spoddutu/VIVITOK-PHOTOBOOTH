@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AttractView: View {
     let eventName: String
+    let rentalContactInfo: String
     let onStart: () -> Void
 
     var body: some View {
@@ -24,9 +25,9 @@ struct AttractView: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 40)
 
-                Text("Strike a pose — tap below when you're ready!")
-                    .font(.title2.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.85))
+                Text(rentalContactInfo)
+                    .font(.title3.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.9))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 48)
 

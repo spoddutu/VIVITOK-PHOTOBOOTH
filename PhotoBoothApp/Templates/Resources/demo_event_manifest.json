@@ -1,6 +1,7 @@
 {
   "eventId": "demo-event",
   "displayName": "VIVITOK Demo (full setup)",
+  "rentalContactInfo": "VIVITOK Photobooth Rentals\n(555) 555-0123 · hello@vivitok.com",
   "galleryBaseURL": "https://yourdomain.com/s/",
   "googleReviewURL": null,
   "enabledCaptureModes": ["single_4x6", "grid_4x6"],

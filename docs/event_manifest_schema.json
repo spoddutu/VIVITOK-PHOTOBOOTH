@@ -15,6 +15,10 @@
   "properties": {
     "eventId": { "type": "string" },
     "displayName": { "type": "string" },
+    "rentalContactInfo": {
+      "type": "string",
+      "description": "Multiline rental/operator contact shown on the attract (Tap to Start) screen."
+    },
     "galleryBaseURL": { "type": "string" },
     "googleReviewURL": { "type": ["string", "null"] },
     "enabledCaptureModes": {

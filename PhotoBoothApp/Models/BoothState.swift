@@ -27,6 +27,16 @@ enum CaptureSubphase: Equatable, Sendable {
 }
 
 extension BoothState {
+    /// Guest cannot Cancel or navigate Back from setup once live capture begins until the round is saved.
+    var isCaptureRoundLocked: Bool {
+        switch self {
+        case .framing, .capturing, .reviewEdit:
+            return true
+        default:
+            return false
+        }
+    }
+
     var isVisionActive: Bool {
         self == .framing
     }

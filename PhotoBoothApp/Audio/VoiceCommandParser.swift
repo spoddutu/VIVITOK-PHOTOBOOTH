@@ -60,11 +60,15 @@ struct VoiceCommandParser: Sendable {
     }
 
     private func parseFraming(_ phrase: String) -> VoiceIntent {
-        if matches(phrase, any: ["take photo", "take picture", "take a photo", "snap", "ready", "cheese"]) {
+        if matches(
+            phrase,
+            any: [
+                "take photo", "take picture", "take a photo",
+                "snap", "capture", "capture photo",
+                "ready", "cheese",
+            ]
+        ) {
             return .snap
-        }
-        if matches(phrase, any: ["cancel", "stop", "go back", "never mind", "nevermind"]) {
-            return .cancel
         }
         return .none
     }
@@ -101,7 +105,7 @@ struct VoiceCommandParser: Sendable {
         if matches(phrase, any: ["auto enhance", "autoenhance", "enhance", "auto fix"]) {
             return .autoEnhance
         }
-        if matches(phrase, any: ["undo", "go back"]) {
+        if matches(phrase, any: ["undo"]) {
             return .undo
         }
         if let styleId = matchStyle(phrase, context: context) {
@@ -111,13 +115,32 @@ struct VoiceCommandParser: Sendable {
     }
 
     private func parseRoundComplete(_ phrase: String) -> VoiceIntent {
-        if matches(phrase, any: ["more photos", "take more", "another photo", "one more", "another"]) {
+        if matchesAffirmativeMorePhotos(phrase) {
             return .takeMorePhotos
         }
-        if matches(phrase, any: ["download", "share", "qr", "print", "done", "finish"]) {
+        if matchesNegativeOrShare(phrase) {
             return .finishSharing
         }
         return .none
+    }
+
+    private func matchesAffirmativeMorePhotos(_ phrase: String) -> Bool {
+        if matches(phrase, any: [
+            "more photos", "more pictures", "more pics", "take more", "another photo", "one more", "another",
+        ]) {
+            return true
+        }
+        if phrase == "more" || phrase == "yes" || phrase == "yeah" || phrase == "yep" || phrase == "sure" || phrase == "please" {
+            return true
+        }
+        return false
+    }
+
+    private func matchesNegativeOrShare(_ phrase: String) -> Bool {
+        if phrase == "no" || phrase == "nope" || phrase == "not now" {
+            return true
+        }
+        return matches(phrase, any: ["download", "share", "qr", "print", "done", "finish"])
     }
 
     private func parsePrintShare(_ phrase: String) -> VoiceIntent {

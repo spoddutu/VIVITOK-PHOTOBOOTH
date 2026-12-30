@@ -15,6 +15,12 @@ struct EventSetupBasicsStepView: View {
                     .autocorrectionDisabled()
                     .disabled(setupModel.draft.isEditingExisting)
                 TextField("Display name", text: $setupModel.draft.displayName)
+                TextField(
+                    "Rental contact (attract screen)",
+                    text: $setupModel.draft.rentalContactInfo,
+                    axis: .vertical
+                )
+                .lineLimit(2 ... 6)
             }
             Section("Sharing") {
                 TextField("Gallery base URL", text: $setupModel.draft.galleryBaseURL)

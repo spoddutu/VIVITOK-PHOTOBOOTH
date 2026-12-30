@@ -6,6 +6,8 @@ struct EventManifest: Codable, Sendable, Identifiable, Equatable {
 
     let eventId: String
     let displayName: String
+    /// Multiline rental / operator contact shown on the attract (Tap to Start) screen.
+    let rentalContactInfo: String?
     let galleryBaseURL: String
     let googleReviewURL: String?
     let enabledCaptureModes: [EventTemplate.CaptureMode]
@@ -23,7 +25,7 @@ struct EventManifest: Codable, Sendable, Identifiable, Equatable {
     let maxPrintsPerSession: Int?
 
     enum CodingKeys: String, CodingKey {
-        case eventId, displayName, galleryBaseURL, googleReviewURL
+        case eventId, displayName, rentalContactInfo, galleryBaseURL, googleReviewURL
         case enabledCaptureModes, templates, defaultTemplateByMode, poses
         case stickersEnabled, stickers, maxStickersPerRound
         case printEnabled, maxPrintsPerSession
@@ -33,6 +35,7 @@ struct EventManifest: Codable, Sendable, Identifiable, Equatable {
         eventId: String,
         displayName: String,
         galleryBaseURL: String,
+        rentalContactInfo: String? = nil,
         googleReviewURL: String? = nil,
         enabledCaptureModes: [EventTemplate.CaptureMode],
         templates: [TemplateCatalogEntry],
@@ -46,6 +49,7 @@ struct EventManifest: Codable, Sendable, Identifiable, Equatable {
     ) {
         self.eventId = eventId
         self.displayName = displayName
+        self.rentalContactInfo = rentalContactInfo
         self.galleryBaseURL = galleryBaseURL
         self.googleReviewURL = googleReviewURL
         self.enabledCaptureModes = enabledCaptureModes
@@ -63,6 +67,7 @@ struct EventManifest: Codable, Sendable, Identifiable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         eventId = try container.decode(String.self, forKey: .eventId)
         displayName = try container.decode(String.self, forKey: .displayName)
+        rentalContactInfo = try container.decodeIfPresent(String.self, forKey: .rentalContactInfo)
         galleryBaseURL = try container.decode(String.self, forKey: .galleryBaseURL)
         googleReviewURL = try container.decodeIfPresent(String.self, forKey: .googleReviewURL)
         enabledCaptureModes = try container.decode([EventTemplate.CaptureMode].self, forKey: .enabledCaptureModes)

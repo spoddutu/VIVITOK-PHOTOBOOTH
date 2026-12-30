@@ -46,15 +46,6 @@ struct LiveCaptureView: View {
 
     private var headerBar: some View {
         HStack {
-            Button("Cancel") {
-                Task { await viewModel.cancelToIdle() }
-            }
-            .font(.title3.weight(.semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .background(.black.opacity(0.35), in: Capsule())
-
             Spacer()
 
             Text(viewModel.progressText)

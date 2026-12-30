@@ -25,6 +25,14 @@ struct RoundCompleteView: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 40)
 
+                if viewModel.voiceCommandsEnabled {
+                    Text("Say “yes” for more photos, or “no” to share and print.")
+                        .font(.headline)
+                        .foregroundStyle(.white.opacity(0.7))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 40)
+                }
+
                 if let preview = viewModel.lastCompletedRoundPreview {
                     Image(uiImage: preview)
                         .resizable()

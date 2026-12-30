@@ -26,7 +26,7 @@
 
 ### A. Guest-facing modes & attract screen
 
-- **Attract mode (`idle`):** Full-screen looping video or branded event graphic (birthday, Half Saree, Sweet 16, graduation, etc.) with a large **Tap to Start** control. **No** wake-word UI, wake-phrase indicator, or always-on listening on attract — mic stays idle until the guest taps Start.
+- **Attract mode (`idle`):** Full-screen looping video or branded event graphic (birthday, Half Saree, Sweet 16, graduation, etc.) with a large **Tap to Start** control. Show the active event **display name** and **photobooth rental contact** (`rentalContactInfo` in the event manifest, with a kiosk default when unset). **No** wake-word UI, wake-phrase indicator, or always-on listening on attract — mic stays idle until the guest taps Start.
 - **Session setup (after Tap to Start, before live camera):** Configurable per event via an **event manifest** (see §2.D). Touch and session-scoped voice apply at each step that is shown. Steps auto-skip when the event does not offer a choice (see table below). On Start: create `sessionId`, play session chime, start voice when enabled; **do not** start the camera or Vision until setup completes and the app enters `framing`.
   1. **Capture mode** — which capture pattern the guest wants.
   2. **Template** — frame/overlay layout for the chosen mode (filtered from templates preloaded for the event).
@@ -59,7 +59,7 @@
 
 - **Audio session** (`AVAudioSession`): `.playAndRecord` and `.defaultToSpeaker`; route to USB Anker when connected; fallback to iPad mic/speaker on disconnect.
 - **Session-scoped listening:**
-  - **Start on tap:** Create `sessionId`, play a short chime, enter `LISTENING_ACTIVE`.
+  - **Start on tap:** Create `sessionId`, play a short chime, speak a short welcome using the event **display name**, then enter `LISTENING_ACTIVE`.
   - **Duck / pause:** Pause or duck `SFSpeechRecognizer` during `AVSpeechSynthesizer` speech, 250–400 ms post-TTS cooldown, shutter, and printing.
   - **Teardown:** Stop recognition and release audio focus on Done, session timeout, or admin exit.
 
@@ -67,17 +67,17 @@
 | --- | --- | --- | --- |
 | Attract / `idle` | Tap Start | **None** — mic off | No wake word on attract |
 | Session setup | Mode / template / pose tiles; Back; Cancel | Mode, template, and pose names or “option one/two”; “Back”; “Cancel” | Only options **offered this session** are valid; skipped steps need no phrases |
-| Framing & capture | Tap Snap, cancel | “Take photo,” “Snap,” “Ready,” “Cancel” | Pause recognition during countdown/shutter; layout fixed for session after template pick |
-| Review & retake | Tap frame to retake | “Retake slot 2,” “Looks good,” “Next” | Confirm before discarding a shot |
+| Framing & capture | Tap Snap only (no Cancel) | “Take photo,” “Snap,” “Ready” | No Back/Cancel once live capture begins (`framing` through `reviewEdit`); pause recognition during countdown/shutter; layout fixed for session after template pick |
+| Review & retake | Tap frame to retake | “Retake slot 2,” “Looks good,” “Next” | No session Back/Cancel; confirm before discarding a shot |
 | Edit & filters | Sliders, filter pills, Auto Enhance | “Black and white,” “Auto enhance,” “Undo” | Touch primary for fine sliders |
+| Round complete | More photos / share | “Yes” / “more photos” vs “no” / share phrases | Spoken prompt: try more photos; same `sessionId` on yes |
 | Print & QR share | Print, copies, Done | “Print,” “Print one more,” “Finish” | Guard against duplicate print spam |
-| End review | 1–5 stars, tags, Finish | “Five stars,” “Done” | 10–15 s auto-reset to IDLE |
-
+| Feedback | Stars, tags, Finish | “Five stars,” “Done” | Spoken: thank you + leave a rating; 10–15 s auto-reset to IDLE |
 - **Visual feedback:** Pulsing listening indicator / live command pill when the mic is active. Touch wins on conflict with voice.
 
 ### D. Template engine & image compositing
 
-- **Event manifest (per event):** Bundled JSON (or admin-selected file) keyed by `eventId`. Defines display name, gallery URL, enabled **capture modes**, **template catalog** (layout file name, `captureMode`, display name, voice aliases), optional **pose catalog** (image asset, title, optional TTS text, voice aliases), and **defaults** when lists are empty or singular. **Multiple catalog entries may share the same `captureMode`** (e.g. several postcard frames under `single_4x6`); the template picker lists only entries for the mode the guest chose. Loader validates defaults and naming consistency for each catalog entry.
+- **Event manifest (per event):** Bundled JSON (or admin-selected file) keyed by `eventId`. Defines display name, optional **rental contact** for attract, gallery URL, enabled **capture modes**, **template catalog** (layout file name, `captureMode`, display name, voice aliases), optional **pose catalog** (image asset, title, optional TTS text, voice aliases), and **defaults** when lists are empty or singular. **Multiple catalog entries may share the same `captureMode`** (e.g. several postcard frames under `single_4x6`); the template picker lists only entries for the mode the guest chose. Loader validates defaults and naming consistency for each catalog entry.
 - **Template layout schema:** Each template JSON defines canvas size (e.g. 1200×1800 px for 4×6 at 300 DPI), photo slot geometry (`x`, `y`, `width`, `height`, `rotation`), `captureMode`, and overlay asset paths — see [template_schema.json](./template_schema.json). **Naming:** layout files use `{captureMode}_{variant}.json`; `templateId` in the JSON uses the same `{captureMode}_` prefix (e.g. `single_4x6_classic.json` / `single_4x6_classic`). The in-file `captureMode` must match the manifest catalog row and the filename prefix.
 - **Transparent PNG overlays:** Custom 4×6 and 2×6 overlays composited over cropped guest photos on-device (Core Graphics / Core Image) in **< 200 ms**. The active template is chosen during session setup, not at attract.
 - **Branding & event profiles:** Multiple event presets stored locally; operator selects **active event** in admin (guest flow uses that manifest for setup catalogs and defaults).

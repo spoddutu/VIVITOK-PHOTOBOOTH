@@ -10,6 +10,8 @@ enum KioskSettings {
     static var autoCaptureEnabled = true
     static var handPoseTriggerEnabled = false
     static var voiceCommandsEnabled = true
+    /// Shown on attract when the active event manifest has no `rentalContactInfo`.
+    static let defaultRentalContactInfo = "VIVITOK Photobooth Rentals\nQuestions? Ask your event host."
     static var maxPrintCopies = 3
     /// Total physical sheets allowed per guest session (across all print actions).
     static var maxPrintsPerSession = 2

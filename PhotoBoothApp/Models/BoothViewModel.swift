@@ -11,6 +11,7 @@ final class BoothViewModel {
             guard oldValue != state else { return }
             syncVisionWithState()
             syncVoiceWithState()
+            deliverVoicePromptForStateTransition(from: oldValue, to: state)
         }
     }
     private(set) var activeManifest: EventManifest
@@ -141,6 +142,12 @@ final class BoothViewModel {
     private static let voicePrintDebounceSeconds: TimeInterval = 2
 
     var eventConfig: EventConfig { EventConfig.from(manifest: activeManifest) }
+
+    /// Rental / operator contact on the attract screen (`rentalContactInfo` or kiosk default).
+    var attractRentalContactInfo: String {
+        let custom = activeManifest.rentalContactInfo?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return custom.isEmpty ? KioskSettings.defaultRentalContactInfo : custom
+    }
     var contentLibraryPath: String { BoothContentPaths.contentRoot.path }
     var filesAppContentHint: String { BoothContentPaths.filesAppBoothContentHint }
 
@@ -303,6 +310,18 @@ final class BoothViewModel {
         voiceSession.sync(boothState: state, voiceEnabled: voiceCommandsEnabled)
     }
 
+    private func deliverVoicePromptForStateTransition(from old: BoothState, to new: BoothState) {
+        guard voiceCommandsEnabled else { return }
+        switch new {
+        case .roundComplete where old != .roundComplete:
+            voiceSession.speakGuestHint("Do you want to try more photos?")
+        case .feedback where old != .feedback:
+            voiceSession.speakGuestHint("Thank you! Leave a rating on the screen.")
+        default:
+            break
+        }
+    }
+
     private func voiceParseContext() -> VoiceParseContext {
         var base = VoiceParseContext.from(template: template, styles: availableStyles)
         if state == .reviewEdit, case .editingSlot = reviewPhase {
@@ -387,10 +406,12 @@ final class BoothViewModel {
             guard let choice = setupChoices.first(where: { $0.id == choiceId }) else { return }
             selectSetupChoice(choice)
         case .setupBack:
+            guard case .sessionSetup = state else { return }
             setupBack()
         case .snap:
             tapSnap()
         case .cancel:
+            guard !state.isCaptureRoundLocked else { return }
             Task { await cancelToIdle() }
         case .retake(let slotNumber):
             retakeFromVoice(slotNumber: slotNumber)
@@ -665,6 +686,12 @@ final class BoothViewModel {
 
         if let sessionId = captureSession?.sessionId {
             await voiceSession.startSession(sessionId: sessionId, voiceEnabled: voiceCommandsEnabled)
+        }
+        if voiceCommandsEnabled {
+            let title = activeManifest.displayName
+            voiceSession.speakGuestHint(
+                "Thanks for coming to \(title). Explore the photobooth to capture the memories."
+            )
         }
         await advanceSessionSetup(from: .captureMode)
     }
@@ -1219,10 +1246,9 @@ final class BoothViewModel {
         state = .capturing(.countdown(remaining: Self.countdownSeconds))
         countdownTask = Task { [weak self] in
             guard let self else { return }
-            for remaining in stride(from: Self.countdownSeconds, through: 1, by: -1) {
-                guard !Task.isCancelled else { return }
+            try? await self.camera.lockExposureFocusWhiteBalance()
+            await self.voiceSession.announceCaptureCountdown { remaining in
                 self.state = .capturing(.countdown(remaining: remaining))
-                try? await Task.sleep(for: .seconds(1))
             }
             guard !Task.isCancelled else { return }
             await self.fireShutter()
@@ -1501,6 +1527,7 @@ final class BoothViewModel {
     private func cancelCountdown() {
         countdownTask?.cancel()
         countdownTask = nil
+        voiceSession.cancelCaptureAnnouncement()
     }
 
     private func resetSession() {

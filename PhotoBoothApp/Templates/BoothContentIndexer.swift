@@ -48,6 +48,7 @@ struct BoothContentIndexer: Sendable {
             eventId: eventId,
             displayName: displayName,
             galleryBaseURL: gallery,
+            rentalContactInfo: existing?.rentalContactInfo,
             googleReviewURL: existing?.googleReviewURL,
             enabledCaptureModes: enabledModes,
             templates: templates.entries,

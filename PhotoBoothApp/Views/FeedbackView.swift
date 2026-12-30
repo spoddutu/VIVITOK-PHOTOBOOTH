@@ -32,9 +32,14 @@ struct FeedbackView: View {
                         .foregroundStyle(.white.opacity(0.75))
                 }
 
-                Text("How was it?")
+                Text("Thank you!")
                     .font(.largeTitle.weight(.bold))
                     .foregroundStyle(.white)
+
+                Text("Leave a rating on the screen.")
+                    .font(.title3.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .multilineTextAlignment(.center)
 
                 HStack(spacing: 16) {
                     ForEach(1 ... 5, id: \.self) { star in

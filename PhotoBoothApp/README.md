@@ -21,7 +21,7 @@ python3 scripts/generate_xcodeproj.py
 3. Build & Run (⌘R). Grant **Camera**, **Microphone**, and **Speech Recognition** when prompted.
 4. Mount the iPad in the booth orientation (usually **landscape**). The app supports landscape and portrait; the live preview and captures follow device rotation.
 5. At attract, tap **Tap to Start** — a new `sessionId` (UUID) is created for the guest session.
-6. **Live capture:** mirrored preview, safe-frame guide, **Tap to Snap**; 3-second countdown lives under `capturing` (not a top-level state). Exposure, focus, and white balance lock before each still.
+6. **Live capture:** mirrored preview, safe-frame guide, **Tap to Snap**; spoken **Smile → 3 → 2 → 1** then shutter on every capture (touch, voice, or auto-capture). Countdown UI tracks the spoken ticks under `capturing` (not a top-level state). Exposure, focus, and white balance lock before countdown.
 7. Capture all slots for your template, then **Review:** select a slot to **Retake** or **Edit** (optional).
 8. **Looks Good** → **Round complete** (take more layouts or continue) → **Print & Share** (one QR per visit, select layouts to print, session print budget) → **Done** → **Feedback** → **Finish** returns to attract.
 9. Session setup **pose** step is a **swipe gallery** of cue photos (not a single-pose picker).
@@ -50,7 +50,7 @@ Legacy installs under Application Support are migrated once on upgrade.
 
 ## Voice (Phase 4)
 
-After **Tap to Start**, the app plays a short chime and listens for on-device commands (Anker USB mic preferred). The listening pill shows **Listening** vs **Mic paused** during TTS, capture, and print. Toggle voice in Admin → **Voice commands**.
+After **Tap to Start**, the app plays a chime, speaks a welcome using the event display name, and listens for on-device commands (Anker USB mic preferred). During capture, say **snap**, **capture**, **take photo**, or **ready** to trigger the same spoken countdown as **Tap to Snap**. **Back** / **Cancel** apply during session setup only; there is no Cancel during live capture (`framing`–`reviewEdit`). Spoken prompts on **Nice shots!** (yes/no for another round) and **feedback** (thank you + rating). Rental contact copy is edited in Admin → Event Setup → **Rental contact (attract screen)** (`rentalContactInfo` in the manifest). The listening pill shows **Listening** vs **Mic paused** during TTS, capture, and print. Toggle voice in Admin → **Voice commands**.
 
 Run parser unit tests: **⌘U** (scheme includes `PhotoBoothAppTests`).
 

@@ -49,6 +49,7 @@ struct EventSetupDraft: Sendable {
     var isEditingExisting: Bool
     var eventId: String
     var displayName: String
+    var rentalContactInfo: String
     var galleryBaseURL: String
     var googleReviewURL: String
     var printEnabled: Bool
@@ -67,6 +68,7 @@ struct EventSetupDraft: Sendable {
             isEditingExisting: false,
             eventId: "",
             displayName: "",
+            rentalContactInfo: "",
             galleryBaseURL: "https://yourdomain.com/s/",
             googleReviewURL: "",
             printEnabled: true,
@@ -113,6 +115,7 @@ struct EventSetupDraft: Sendable {
             isEditingExisting: true,
             eventId: manifest.eventId,
             displayName: manifest.displayName,
+            rentalContactInfo: manifest.rentalContactInfo ?? "",
             galleryBaseURL: manifest.galleryBaseURL,
             googleReviewURL: manifest.googleReviewURL ?? "",
             printEnabled: manifest.printEnabled,
@@ -152,10 +155,13 @@ struct EventSetupDraft: Sendable {
             defaultMap[mode.rawValue] = catalogId
         }
 
+        let rentalLine = rentalContactInfo.trimmingCharacters(in: .whitespacesAndNewlines)
+
         return EventManifest(
             eventId: eventId,
             displayName: displayName,
             galleryBaseURL: galleryBaseURL,
+            rentalContactInfo: rentalLine.isEmpty ? nil : rentalLine,
             googleReviewURL: googleReviewURL.isEmpty ? nil : googleReviewURL,
             enabledCaptureModes: EventTemplate.CaptureMode.allCases.filter { enabledCaptureModes.contains($0) },
             templates: templates.map {
