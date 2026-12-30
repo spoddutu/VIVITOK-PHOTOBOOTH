@@ -180,7 +180,7 @@ Implementation names in code may use the types above; see the naming map in [arc
 | --- | --- |
 | Gallery backend | Hosting for `/s/{sessionId}`, object access (public vs presigned), CORS |
 | Event manifest schema | JSON Schema for `eventId`, enabled capture modes, template catalog, pose catalog, per-mode default template refs, voice aliases |
-| `eventId` provisioning | How events are created, bundled, and set as active on device |
+| `eventId` provisioning | **Implemented:** bundled sample/demo via `BoothContentSeeder`; operators create/edit via Admin Event Setup wizard; active `eventId` in admin + optional “set active after save”. Manual Files copy + **Reindex** still supported. See [admin_event_wizard.md](./admin_event_wizard.md). |
 | Pose scope | Event-wide vs per-template pose lists; whether pose applies per session or per slot in multi-shot layouts |
 | Admin PIN | Storage, lockout, kiosk recovery |
 | Privacy & retention | Guest consent, photo and rating retention policy |

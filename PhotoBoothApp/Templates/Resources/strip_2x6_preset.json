@@ -1,0 +1,63 @@
+{
+  "templateId": "strip_2x6_preset",
+  "displayName": "2×6 Dual Strip",
+  "captureMode": "strip_2x6",
+  "canvas": {
+    "widthPx": 1200,
+    "heightPx": 1800,
+    "dpi": 300
+  },
+  "slots": [
+    {
+      "id": "slot1",
+      "x": 60,
+      "y": 80,
+      "width": 500,
+      "height": 520,
+      "mirrorCrop": true
+    },
+    {
+      "id": "slot2",
+      "x": 60,
+      "y": 640,
+      "width": 500,
+      "height": 520,
+      "mirrorCrop": true
+    },
+    {
+      "id": "slot3",
+      "x": 60,
+      "y": 1200,
+      "width": 500,
+      "height": 520,
+      "mirrorCrop": true
+    },
+    {
+      "id": "slot4",
+      "x": 640,
+      "y": 80,
+      "width": 500,
+      "height": 520,
+      "mirrorCrop": true
+    },
+    {
+      "id": "slot5",
+      "x": 640,
+      "y": 640,
+      "width": 500,
+      "height": 520,
+      "mirrorCrop": true
+    },
+    {
+      "id": "slot6",
+      "x": 640,
+      "y": 1200,
+      "width": 500,
+      "height": 520,
+      "mirrorCrop": true
+    }
+  ],
+  "overlay": {
+    "assetPath": "sample_overlay.png"
+  }
+}

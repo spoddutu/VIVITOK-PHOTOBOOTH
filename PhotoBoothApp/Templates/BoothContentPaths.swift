@@ -108,6 +108,33 @@ enum BoothContentPaths {
         return nil
     }
 
+    static func eventFolderExists(eventId: String) -> Bool {
+        FileManager.default.fileExists(atPath: eventsURL(eventId: eventId).path)
+    }
+
+    static func manifestExists(eventId: String) -> Bool {
+        FileManager.default.fileExists(atPath: manifestURL(eventId: eventId).path)
+    }
+
+    /// Layout JSON files in shared `templates/` and `events/{eventId}/templates/` (event names first).
+    static func listLayoutJSONFileNames(eventId: String) -> [String] {
+        let fm = FileManager.default
+        var names = Set<String>()
+
+        func collect(from directory: URL) {
+            guard let items = try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else {
+                return
+            }
+            for url in items where url.pathExtension.lowercased() == "json" {
+                names.insert(url.lastPathComponent)
+            }
+        }
+
+        collect(from: eventTemplatesURL(eventId: eventId))
+        collect(from: templatesURL)
+        return names.sorted()
+    }
+
     static func listEventIds() -> [String] {
         let eventsRoot = contentRoot.appendingPathComponent("events", isDirectory: true)
         guard let entries = try? FileManager.default.contentsOfDirectory(

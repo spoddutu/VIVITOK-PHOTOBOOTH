@@ -530,6 +530,27 @@ final class BoothViewModel {
         reloadActiveEventFromSettings()
     }
 
+    func reindexActiveEventFromDisk() async {
+        guard state == .idle else { return }
+        let eventId = KioskSettings.activeEventId
+        let preserving = try? EventManifestLoader().load(eventId: eventId)
+        do {
+            let result = try await Task.detached {
+                try BoothContentIndexer().reindex(eventId: eventId, preserving: preserving)
+            }.value
+            try await Task.detached {
+                try EventManifestWriter().write(result.manifest, eventId: eventId)
+            }.value
+            await MainActor.run {
+                reloadContentLibraryFromDisk()
+            }
+        } catch {
+            await MainActor.run {
+                lastErrorMessage = error.localizedDescription
+            }
+        }
+    }
+
     func setActiveEvent(id: String) {
         guard state == .idle else { return }
         KioskSettings.activeEventId = id

@@ -18,6 +18,8 @@ SOURCES = [
     "Models/SessionCaptureRound.swift",
     "Models/StickerPlacement.swift",
     "Models/BoothViewModel.swift",
+    "Models/EventSetupDraft.swift",
+    "Models/EventSetupViewModel.swift",
     "Models/EditReviewPhase.swift",
     "Camera/CameraManager.swift",
     "Camera/CameraRotationAngleProviding.swift",
@@ -46,6 +48,11 @@ SOURCES = [
     "Templates/BoothContentSeeder.swift",
     "Templates/PoseAssetLoader.swift",
     "Templates/StickerAssetLoader.swift",
+    "Templates/LayoutPresetLibrary.swift",
+    "Templates/EventManifestWriter.swift",
+    "Templates/EventAssetImporter.swift",
+    "Templates/BoothContentIndexer.swift",
+    "Templates/EventSetupPersistence.swift",
     "Editor/StyleProvider.swift",
     "Editor/EditorAdjustments.swift",
     "Editor/CoreImageStyleProvider.swift",
@@ -75,12 +82,18 @@ SOURCES = [
     "Views/SafeFrameGuide.swift",
     "Views/AdminPinView.swift",
     "Views/AdminShellView.swift",
+    "Views/EventSetupRootView.swift",
+    "Views/EventSetupWizardView.swift",
+    "Views/EventSetupStepViews.swift",
+    "Views/EventSetupTemplateEditorSheet.swift",
     "Views/ListeningStatusPill.swift",
 ]
 
 TEST_SOURCES = [
     "../PhotoBoothAppTests/VoiceCommandParserTests.swift",
     "../PhotoBoothAppTests/TemplateNamingTests.swift",
+    "../PhotoBoothAppTests/LayoutPresetLibraryTests.swift",
+    "../PhotoBoothAppTests/BoothContentIndexerTests.swift",
 ]
 
 RESOURCES = [
@@ -89,6 +102,7 @@ RESOURCES = [
     "Templates/Resources/single_4x6_sample.json",
     "Templates/Resources/single_4x6_template1.json",
     "Templates/Resources/single_4x6_template2.json",
+    "Templates/Resources/strip_2x6_preset.json",
     "Templates/Resources/sample_overlay.png",
     "Templates/Resources/single_4x6-template1.png",
     "Templates/Resources/single_4x6-template2.png",

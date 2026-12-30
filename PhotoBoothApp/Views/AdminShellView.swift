@@ -4,6 +4,8 @@ import SwiftUI
 struct AdminShellView: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var viewModel: BoothViewModel
+    @State private var showEventSetup = false
+    @State private var showReindexConfirm = false
 
     var body: some View {
         NavigationStack {
@@ -31,6 +33,17 @@ struct AdminShellView: View {
                                 .foregroundStyle(.orange)
                         }
                     }
+                }
+
+                Section("Events") {
+                    Button("Manage events…") {
+                        showEventSetup = true
+                    }
+                    .disabled(viewModel.state != .idle)
+                    Button("Reindex active event from folder") {
+                        showReindexConfirm = true
+                    }
+                    .disabled(viewModel.state != .idle)
                 }
 
                 Section("Content library") {
@@ -113,6 +126,17 @@ struct AdminShellView: View {
                 viewModel.reloadActiveEventFromSettings()
                 await viewModel.refreshReviewSummary()
                 await viewModel.refreshPendingUploadCount()
+            }
+            .fullScreenCover(isPresented: $showEventSetup) {
+                EventSetupRootView(boothViewModel: viewModel)
+            }
+            .alert("Reindex active event?", isPresented: $showReindexConfirm) {
+                Button("Cancel", role: .cancel) {}
+                Button("Reindex") {
+                    Task { await viewModel.reindexActiveEventFromDisk() }
+                }
+            } message: {
+                Text("Rebuilds templates, poses, and stickers in the manifest from files under events/\(KioskSettings.activeEventId)/. Display name and URLs are preserved when possible.")
             }
         }
     }

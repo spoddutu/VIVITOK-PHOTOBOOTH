@@ -37,6 +37,8 @@ Simulator uses a **placeholder camera** when no AVFoundation device exists; use 
 
 On first launch the app seeds **`Documents/BoothContent/`**, visible in **Files → On My iPad → VIVITOK Booth → BoothContent**. Operators can copy manifests, templates, poses, and stickers there without Xcode. After editing files while the kiosk is **idle**, open Admin → **Reload from Files**.
 
+**Admin → Manage events…** runs the on-device **Event Setup** wizard (create/edit events, import overlays/poses/stickers, layout presets, reindex). See [admin_event_wizard.md](../docs/admin_event_wizard.md).
+
 Layout: `events/{eventId}/manifest.json`, shared `templates/`, `poses/`, `stickers/`, plus optional per-event subfolders. See `docs/event_manifest_schema.json`.
 
 Legacy installs under Application Support are migrated once on upgrade.
