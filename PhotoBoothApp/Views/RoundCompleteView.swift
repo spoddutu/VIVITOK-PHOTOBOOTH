@@ -19,6 +19,20 @@ struct RoundCompleteView: View {
                     .font(.system(size: 44, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
 
+                if viewModel.roundCompleteFromReviewTimeout {
+                    Text("Time's up — your photos are ready.")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.orange)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 40)
+                }
+
+                if let seconds = viewModel.roundCompleteSecondsRemaining {
+                    Text("Returning to start in \(seconds)s")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.75))
+                }
+
                 Text("Take more photos in a different style, or download and print what you have.")
                     .font(.title3)
                     .foregroundStyle(.white.opacity(0.85))

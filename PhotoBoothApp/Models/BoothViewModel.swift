@@ -2,6 +2,11 @@ import Foundation
 import Observation
 import UIKit
 
+private enum RoundCommitSource {
+    case looksGood
+    case reviewTimeout
+}
+
 /// Booth state machine and session orchestration (MVVM).
 @Observable
 @MainActor
@@ -11,6 +16,7 @@ final class BoothViewModel {
             guard oldValue != state else { return }
             syncVisionWithState()
             syncVoiceWithState()
+            syncPostRoundIdleTimers(from: oldValue, to: state)
             deliverVoicePromptForStateTransition(from: oldValue, to: state)
         }
     }
@@ -41,6 +47,11 @@ final class BoothViewModel {
     private(set) var availableStyles: [StyleDescriptor] = []
     private(set) var reviewSecondsRemaining: Int?
     private(set) var feedbackSecondsRemaining: Int?
+    private(set) var roundCompleteSecondsRemaining: Int?
+    private(set) var printShareSecondsRemaining: Int?
+    /// Set when review auto-commit runs; clears on next idle or manual Looks Good.
+    private(set) var roundCompleteFromReviewTimeout = false
+    private(set) var sessionNotice: String?
     private(set) var isRebuildingComposite = false
     private(set) var reviewSummary = ReviewSummary(reviewCount: 0, averageRating: 0, tagCounts: [:])
 
@@ -77,6 +88,26 @@ final class BoothViewModel {
             voiceSession.setDisabled(!voiceCommandsEnabled)
             syncVoiceWithState()
         }
+    }
+
+    var reviewEditTimeoutEnabled = KioskSettings.reviewEditTimeoutEnabled {
+        didSet { KioskSettings.bindReviewEditTimeoutEnabled(reviewEditTimeoutEnabled) }
+    }
+
+    var reviewEditTimeoutSeconds = KioskSettings.reviewEditTimeoutSeconds {
+        didSet { KioskSettings.bindReviewEditTimeoutSeconds(reviewEditTimeoutSeconds) }
+    }
+
+    var feedbackAutoResetSeconds = KioskSettings.feedbackAutoResetSeconds {
+        didSet { KioskSettings.bindFeedbackAutoResetSeconds(feedbackAutoResetSeconds) }
+    }
+
+    var roundCompleteIdleTimeoutSeconds = KioskSettings.roundCompleteIdleTimeoutSeconds {
+        didSet { KioskSettings.bindRoundCompleteIdleTimeoutSeconds(roundCompleteIdleTimeoutSeconds) }
+    }
+
+    var printShareIdleTimeoutSeconds = KioskSettings.printShareIdleTimeoutSeconds {
+        didSet { KioskSettings.bindPrintShareIdleTimeoutSeconds(printShareIdleTimeoutSeconds) }
     }
 
     /// Touch wins over voice while a slider is actively dragged (requirements §2.C).
@@ -128,6 +159,10 @@ final class BoothViewModel {
     private var countdownTask: Task<Void, Never>?
     private var reviewTimerTask: Task<Void, Never>?
     private var feedbackTimerTask: Task<Void, Never>?
+    private var roundCompleteIdleTimerTask: Task<Void, Never>?
+    private var printShareIdleTimerTask: Task<Void, Never>?
+    private var sessionNoticeTask: Task<Void, Never>?
+    private var pendingRoundCommitSource: RoundCommitSource?
     private var compositeRebuildTask: Task<Void, Never>?
     private var voicePrintTask: Task<Void, Never>?
     private var shareEnqueueTask: Task<Void, Never>?
@@ -314,7 +349,13 @@ final class BoothViewModel {
         guard voiceCommandsEnabled else { return }
         switch new {
         case .roundComplete where old != .roundComplete:
-            voiceSession.speakGuestHint("Do you want to try more photos?")
+            switch pendingRoundCommitSource {
+            case .reviewTimeout:
+                voiceSession.speakGuestHint("Time's up — your photos are ready")
+            case .looksGood, nil:
+                voiceSession.speakGuestHint("Do you want to try more photos?")
+            }
+            pendingRoundCommitSource = nil
         case .feedback where old != .feedback:
             voiceSession.speakGuestHint("Thank you! Leave a rating on the screen.")
         default:
@@ -649,6 +690,16 @@ final class BoothViewModel {
         lastErrorMessage = nil
     }
 
+    func showSessionNotice(_ text: String) {
+        sessionNotice = text
+        sessionNoticeTask?.cancel()
+        sessionNoticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            self?.sessionNotice = nil
+        }
+    }
+
     private func loadEditorStyles() async {
         let styles = await editor.allStyles()
         availableStyles = styles
@@ -869,13 +920,7 @@ final class BoothViewModel {
     }
 
     func cancelToIdle() async {
-        cancelCountdown()
-        stopReviewTimer()
-        if cameraSessionStarted {
-            await camera.stopSession()
-        }
-        resetSession()
-        state = .idle
+        await endGuestSessionToIdle()
     }
 
     func selectReviewSlot(_ slotId: String) {
@@ -946,17 +991,45 @@ final class BoothViewModel {
         retakeSlotId = nil
         isStickerDecorating = false
         selectedStickerInstanceId = nil
-        Task { await commitCurrentRoundAndPromptContinue() }
+        roundCompleteFromReviewTimeout = false
+        Task { await commitCurrentRoundAndPromptContinue(source: .looksGood) }
     }
 
-    private func commitCurrentRoundAndPromptContinue() async {
+    private func commitCurrentRoundAndPromptContinue(source: RoundCommitSource) async {
+        let allowFallback = source == .reviewTimeout
+        isStickerDecorating = false
+
         await rebuildComposite()
+        if compositePreview == nil, allowFallback {
+            await rebuildCompositeUsingRawSlotsOnly()
+        }
+
         guard var session = captureSession,
               let template,
-              let composite = compositePreview,
               let mode = session.captureMode,
-              let catalogId = session.templateCatalogId else { return }
+              let catalogId = session.templateCatalogId
+        else {
+            if allowFallback {
+                showSessionNotice("Could not save this layout. Ask an attendant if you need help.")
+                await endGuestSessionToIdle()
+            }
+            return
+        }
 
+        if compositePreview == nil {
+            if allowFallback {
+                showSessionNotice("Saved your original photos. You can still share or print.")
+                guard await rebuildCompositeUsingRawSlotsOnly() != nil else {
+                    showSessionNotice("Could not save this layout. Ask an attendant if you need help.")
+                    await endGuestSessionToIdle()
+                    return
+                }
+            } else {
+                return
+            }
+        }
+
+        guard let resolvedComposite = compositePreview else { return }
         var editedSlots: [String: UIImage] = [:]
         for slotId in template.orderedSlotIds {
             guard let raw = session.image(forSlot: slotId) else { continue }
@@ -968,7 +1041,7 @@ final class BoothViewModel {
             templateCatalogId: catalogId,
             captureMode: mode,
             displayLabel: label,
-            composite: composite,
+            composite: resolvedComposite,
             slotImages: editedSlots,
             slotEditorSnapshots: slotEditorSnapshots,
             stickerPlacements: roundStickerPlacements
@@ -983,7 +1056,41 @@ final class BoothViewModel {
         resetEditorState()
         currentSlotIndex = 0
 
+        if source == .reviewTimeout {
+            roundCompleteFromReviewTimeout = true
+            if !voiceCommandsEnabled {
+                showSessionNotice("Time's up — your photos are ready")
+            }
+        } else {
+            roundCompleteFromReviewTimeout = false
+        }
+        pendingRoundCommitSource = source
         state = .roundComplete
+    }
+
+    @discardableResult
+    private func rebuildCompositeUsingRawSlotsOnly() async -> UIImage? {
+        guard let session = captureSession, let template else { return nil }
+        var rawSlots: [String: UIImage] = [:]
+        for slotId in template.orderedSlotIds {
+            guard let raw = session.image(forSlot: slotId) else { continue }
+            rawSlots[slotId] = raw
+        }
+        guard !rawSlots.isEmpty else { return nil }
+        do {
+            let image = try await compositor.composite(
+                template: template,
+                slotImages: rawSlots,
+                templatesDirectory: templateLayoutURL ?? BoothContentPaths.templatesURL,
+                eventId: activeManifest.eventId,
+                stickerPlacements: roundStickerPlacements,
+                stickerAssetsByCatalogId: stickerAssetsForCompositing()
+            )
+            compositePreview = image
+            return image
+        } catch {
+            return nil
+        }
     }
 
     func takeMorePhotos() {
@@ -1084,11 +1191,7 @@ final class BoothViewModel {
     func finishFeedback() async {
         guard state == .feedback else { return }
         stopFeedbackTimer()
-        if cameraSessionStarted {
-            await camera.stopSession()
-        }
-        resetSession()
-        state = .idle
+        await endGuestSessionToIdle()
     }
 
     func refreshReviewSummary() async {
@@ -1096,14 +1199,94 @@ final class BoothViewModel {
     }
 
     func exitAdminToIdle() async {
-        stopFeedbackTimer()
-        stopReviewTimer()
+        await endGuestSessionToIdle()
+    }
+
+    private func endGuestSessionToIdle() async {
         cancelCountdown()
+        stopReviewTimer()
+        stopFeedbackTimer()
+        stopRoundCompleteIdleTimer()
+        stopPrintShareIdleTimer()
+        sessionNoticeTask?.cancel()
+        sessionNoticeTask = nil
+        sessionNotice = nil
+        compositeRebuildTask?.cancel()
+        voicePrintTask?.cancel()
+        shareEnqueueTask?.cancel()
+        pendingRoundCommitSource = nil
+        roundCompleteFromReviewTimeout = false
         if cameraSessionStarted {
             await camera.stopSession()
         }
         resetSession()
         state = .idle
+    }
+
+    private func syncPostRoundIdleTimers(from old: BoothState, to new: BoothState) {
+        if case .roundComplete = old { stopRoundCompleteIdleTimer() }
+        if case .printShare = old { stopPrintShareIdleTimer() }
+
+        if case .roundComplete = new {
+            startRoundCompleteIdleTimerIfNeeded()
+        }
+        if case .printShare = new {
+            startPrintShareIdleTimerIfNeeded()
+        }
+    }
+
+    private func startRoundCompleteIdleTimerIfNeeded() {
+        stopRoundCompleteIdleTimer()
+        let seconds = KioskSettings.roundCompleteIdleTimeoutSeconds
+        guard seconds > 0 else { return }
+        roundCompleteSecondsRemaining = seconds
+        roundCompleteIdleTimerTask = Task { [weak self] in
+            guard let self else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                guard let remaining = self.roundCompleteSecondsRemaining else { return }
+                if remaining <= 1 {
+                    self.roundCompleteSecondsRemaining = 0
+                    await self.endGuestSessionToIdle()
+                    return
+                }
+                self.roundCompleteSecondsRemaining = remaining - 1
+            }
+        }
+    }
+
+    private func stopRoundCompleteIdleTimer() {
+        roundCompleteIdleTimerTask?.cancel()
+        roundCompleteIdleTimerTask = nil
+        roundCompleteSecondsRemaining = nil
+    }
+
+    private func startPrintShareIdleTimerIfNeeded() {
+        stopPrintShareIdleTimer()
+        let seconds = KioskSettings.printShareIdleTimeoutSeconds
+        guard seconds > 0 else { return }
+        printShareSecondsRemaining = seconds
+        printShareIdleTimerTask = Task { [weak self] in
+            guard let self else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                guard let remaining = self.printShareSecondsRemaining else { return }
+                if remaining <= 1 {
+                    self.printShareSecondsRemaining = 0
+                    await self.endGuestSessionToIdle()
+                    return
+                }
+                self.printShareSecondsRemaining = remaining - 1
+            }
+        }
+    }
+
+    private func stopPrintShareIdleTimer() {
+        printShareIdleTimerTask?.cancel()
+        printShareIdleTimerTask = nil
+        printShareSecondsRemaining = nil
     }
 
     // MARK: - Editor intents
@@ -1471,6 +1654,7 @@ final class BoothViewModel {
 
     private func startReviewTimer() {
         stopReviewTimer()
+        guard KioskSettings.reviewEditTimeoutEnabled else { return }
         reviewSecondsRemaining = KioskSettings.reviewEditTimeoutSeconds
         reviewTimerTask = Task { [weak self] in
             guard let self else { return }
@@ -1521,7 +1705,14 @@ final class BoothViewModel {
 
     private func handleReviewTimeout() async {
         guard state == .reviewEdit else { return }
-        await cancelToIdle()
+        stopReviewTimer()
+        if case .editingSlot = reviewPhase {
+            cancelSlotEdit()
+        }
+        isStickerDecorating = false
+        selectedStickerInstanceId = nil
+        retakeSlotId = nil
+        await commitCurrentRoundAndPromptContinue(source: .reviewTimeout)
     }
 
     private func cancelCountdown() {
@@ -1534,6 +1725,8 @@ final class BoothViewModel {
         cancelCountdown()
         stopReviewTimer()
         stopFeedbackTimer()
+        stopRoundCompleteIdleTimer()
+        stopPrintShareIdleTimer()
         compositeRebuildTask?.cancel()
         voicePrintTask?.cancel()
         shareEnqueueTask?.cancel()

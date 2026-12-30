@@ -9,6 +9,7 @@ struct ShareRoundItem: Identifiable, Equatable {
 
 struct ShareView: View {
     let galleryURL: String
+    let idleSecondsRemaining: Int?
     let shareStatus: String?
     let printStatus: String?
     let isPrinting: Bool
@@ -40,6 +41,12 @@ struct ShareView: View {
                         Spacer()
                     }
                     .padding(.horizontal, 24)
+
+                    if let idleSecondsRemaining {
+                        Text("Returning to start in \(idleSecondsRemaining)s")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.white.opacity(0.75))
+                    }
 
                     HStack(alignment: .top, spacing: 28) {
                         qrColumn

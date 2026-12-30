@@ -91,7 +91,7 @@
 - **Full-composite stickers (optional, per event):** On the template preview, **Stickers** opens a manifest-driven tray of transparent PNGs. Guests drag, pinch, and rotate stickers on the full canvas (above photos, below the template overlay). Catalog, enable flag, and limits come from the event manifest.
 - **Manual adjustments:** Non-destructive Core Image sliders/toggles — brightness, exposure, contrast, warmth, vignette; **crop/re-center** (pinch zoom + drag) locked to slot aspect ratio.
 - **Auto Enhance:** One-tap `CIImage.autoAdjustmentFilters()` for ring-light shots.
-- **Session timeout:** Configurable review/edit timer (e.g. 30–45 s) with countdown warning (composite review and per-slot edit).
+- **Session timeout:** Configurable review/edit timer (Admin: 30–90 s, optional disable) with countdown warning (composite review and per-slot edit). On expiry: auto-save the layout (captures, committed per-slot edits, stickers), spoken hint “Time’s up — your photos are ready”, then **Nice shots!** (`roundComplete`). Uncommitted in-slot edits are discarded (same as Cancel).
 
 ### F. On-device filters & artistic styles (cloud AI deferred)
 
@@ -111,7 +111,8 @@
 
 ### H. End-of-session reviews
 
-- **Quick feedback:** After print/QR or Done; 10–15 s auto-reset to attract.
+- **Quick feedback:** After print/QR or Done; configurable auto-reset to attract (Admin: 30–90 s).
+- **Post-round idle (optional):** Admin may set idle timeouts on **Nice shots!** and **Download / print** (0–90 s, **0 = off**). When set, expiry returns to **Tap to Start** and tears down the guest session so the next guest never inherits an abandoned screen.
 - **Input:** 1–5 stars (or emoji) + optional compliment tags (“Fun props!”, “Great prints!”, “Easy to use!”).
 - **Optional Google Review QR:** On 5 stars, optional secondary QR for Google Reviews.
 - **Storage & sync:** `eventId`, `sessionId`, timestamp, rating, tags in local SQLite; visible in admin drawer; sync when online.
@@ -119,7 +120,7 @@
 ### I. Hidden host / admin drawer
 
 - **Access:** Hidden gesture (e.g. triple-tap top-left + PIN); guests cannot enter casually.
-- **Controls:** Active **event** (manifest), preview of enabled modes/templates/poses, test print, toggles (auto-capture, voice, reviews), stillness and review timers, offline upload queue count, ratings summary, Anker mic/speaker status.
+- **Controls:** Active **event** (manifest), preview of enabled modes/templates/poses, test print, toggles (auto-capture, voice, reviews), session timeouts (review/edit, feedback reset, optional idle on Nice shots! / print share), offline upload queue count, ratings summary, Anker mic/speaker status.
 
 ---
 

@@ -91,13 +91,15 @@ stateDiagram-v2
   Capturing --> ReviewEdit: Burst complete
   ReviewEdit --> Framing: Retake slot
   ReviewEdit --> RoundComplete: Looks good
+  ReviewEdit --> RoundComplete: Review timeout (auto-commit)
   RoundComplete --> SessionSetup: Take more photos
   RoundComplete --> PrintShare: Download / print
+  RoundComplete --> Idle: Optional idle timeout (Admin, 0 = off)
   PrintShare --> Feedback: Print / Done
-  Feedback --> Idle: Timeout 10-15s / Done
+  PrintShare --> Idle: Optional idle timeout (Admin, 0 = off)
+  Feedback --> Idle: Feedback reset timer / Done
   SessionSetup --> Idle: Cancel
-  Framing --> Idle: Cancel / timeout
-  ReviewEdit --> Idle: Session timeout
+  Framing --> Idle: Cancel
   note right of Idle: Vision off;\nmic off (no wake)
   note right of SessionSetup: Vision off;\nmic on if voice enabled
   note right of Framing: Vision ~5fps;\nLISTENING_ACTIVE (phase 4+)

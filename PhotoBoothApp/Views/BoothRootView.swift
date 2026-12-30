@@ -36,6 +36,7 @@ struct BoothRootView: View {
                 case .printShare:
                     ShareView(
                         galleryURL: viewModel.galleryURLForSession ?? viewModel.eventConfig.galleryBaseURL,
+                        idleSecondsRemaining: viewModel.printShareSecondsRemaining,
                         shareStatus: viewModel.shareStatusMessage,
                         printStatus: viewModel.silentPrintManager.lastErrorMessage,
                         isPrinting: viewModel.silentPrintManager.isPrinting,
@@ -75,6 +76,19 @@ struct BoothRootView: View {
                         showAdminPin = true
                     }
             }
+            .overlay(alignment: .top) {
+                if let notice = viewModel.sessionNotice {
+                    Text(notice)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
+                        .background(.black.opacity(0.72), in: Capsule())
+                        .padding(.top, 16)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .animation(.easeInOut(duration: 0.25), value: viewModel.sessionNotice)
         }
         .alert(
             "Something went wrong",

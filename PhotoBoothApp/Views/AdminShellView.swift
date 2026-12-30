@@ -70,6 +70,49 @@ struct AdminShellView: View {
                     Toggle("Voice commands", isOn: $viewModel.voiceCommandsEnabled)
                 }
 
+                Section("Session timeouts") {
+                    Toggle("Review / edit timeout", isOn: $viewModel.reviewEditTimeoutEnabled)
+                    if viewModel.reviewEditTimeoutEnabled {
+                        Stepper(
+                            "Review / edit: \(viewModel.reviewEditTimeoutSeconds) s",
+                            value: $viewModel.reviewEditTimeoutSeconds,
+                            in: KioskSettings.sessionTimeoutSecondsRange
+                        )
+                    } else {
+                        Text("Guests stay on review until Looks Good or Retake.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    Stepper(
+                        "Feedback reset: \(viewModel.feedbackAutoResetSeconds) s",
+                        value: $viewModel.feedbackAutoResetSeconds,
+                        in: KioskSettings.sessionTimeoutSecondsRange
+                    )
+                    Stepper(
+                        idleLabel(
+                            title: "Nice shots! idle",
+                            seconds: viewModel.roundCompleteIdleTimeoutSeconds
+                        ),
+                        value: $viewModel.roundCompleteIdleTimeoutSeconds,
+                        in: KioskSettings.postRoundIdleTimeoutSecondsRange
+                    )
+                    Stepper(
+                        idleLabel(
+                            title: "Download / print idle",
+                            seconds: viewModel.printShareIdleTimeoutSeconds
+                        ),
+                        value: $viewModel.printShareIdleTimeoutSeconds,
+                        in: KioskSettings.postRoundIdleTimeoutSecondsRange
+                    )
+                    Text(
+                        "Review timeout saves layouts (captures, committed edits, stickers). "
+                            + "Idle values of 0 mean no timer — guest stays until they tap a button. "
+                            + "Idle timeouts return to Tap to Start for the next guest."
+                    )
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                }
+
                 Section("Reviews") {
                     LabeledContent("Saved reviews", value: "\(viewModel.reviewSummary.reviewCount)")
                     if viewModel.reviewSummary.reviewCount > 0 {
@@ -133,5 +176,12 @@ struct AdminShellView: View {
             get: { KioskSettings.activeEventId },
             set: { viewModel.setActiveEvent(id: $0) }
         )
+    }
+
+    private func idleLabel(title: String, seconds: Int) -> String {
+        if seconds == 0 {
+            return "\(title): off"
+        }
+        return "\(title): \(seconds) s"
     }
 }
