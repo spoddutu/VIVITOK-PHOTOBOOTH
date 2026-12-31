@@ -26,7 +26,7 @@
       "minItems": 1,
       "items": {
         "type": "string",
-        "enum": ["single_4x6", "strip_2x6", "grid_4x6"]
+        "enum": ["single_4x6", "strip_2x6", "grid_4x6", "boomerang", "gif_loop"]
       }
     },
     "templates": {
@@ -42,7 +42,7 @@
           },
           "captureMode": {
             "type": "string",
-            "enum": ["single_4x6", "strip_2x6", "grid_4x6"]
+            "enum": ["single_4x6", "strip_2x6", "grid_4x6", "boomerang", "gif_loop"]
           },
           "displayName": { "type": "string" },
           "voiceAliases": {

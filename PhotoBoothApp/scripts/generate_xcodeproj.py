@@ -22,6 +22,8 @@ SOURCES = [
     "Models/EventSetupViewModel.swift",
     "Models/EditReviewPhase.swift",
     "Camera/CameraManager.swift",
+    "Media/ClipCaptureConfiguration.swift",
+    "Media/AnimatedMediaProcessor.swift",
     "Camera/CameraRotationAngleProviding.swift",
     "Camera/BoothOrientationNotifications.swift",
     "Camera/CameraPreviewView.swift",
@@ -78,6 +80,7 @@ SOURCES = [
     "Views/RoundCompleteView.swift",
     "Views/LiveCaptureView.swift",
     "Views/EditReviewView.swift",
+    "Views/AnimatedReviewView.swift",
     "Views/CompositeStickerDecoratingView.swift",
     "Views/SlotCameraStyleEditView.swift",
     "Views/ShareView.swift",
@@ -102,6 +105,7 @@ TEST_SOURCES = [
     "../PhotoBoothAppTests/EventTemplateAssetPrunerTests.swift",
     "../PhotoBoothAppTests/EventPoseStickerAssetPrunerTests.swift",
     "../PhotoBoothAppTests/BoothEventDeletionTests.swift",
+    "../PhotoBoothAppTests/AnimatedCaptureModesTests.swift",
 ]
 
 RESOURCES = [
@@ -175,6 +179,7 @@ def main() -> None:
         "App": [s for s in SOURCES if s.startswith("App/")],
         "Models": [s for s in SOURCES if s.startswith("Models/")],
         "Camera": [s for s in SOURCES if s.startswith("Camera/")],
+        "Media": [s for s in SOURCES if s.startswith("Media/")],
         "Vision": [s for s in SOURCES if s.startswith("Vision/")],
         "Audio": [s for s in SOURCES if s.startswith("Audio/")],
         "Reviews": [s for s in SOURCES if s.startswith("Reviews/")],
@@ -245,7 +250,7 @@ def main() -> None:
     for gname, paths in groups.items():
         if gname == "TemplateResources":
             lines.append(group_block(group_ids[gname], "Resources", paths, path="Resources"))
-        elif gname in ("App", "Models", "Camera", "Vision", "Audio", "Reviews", "Editor", "Printing", "Sharing", "Views"):
+        elif gname in ("App", "Models", "Camera", "Media", "Vision", "Audio", "Reviews", "Editor", "Printing", "Sharing", "Views"):
             lines.append(group_block(group_ids[gname], gname, paths, path=gname))
         elif gname == "Templates":
             tpl_swift = paths
@@ -262,7 +267,7 @@ def main() -> None:
     lines.append(f"\t\t{main_group} = {{")
     lines.append("\t\t\tisa = PBXGroup;")
     lines.append("\t\t\tchildren = (")
-    for g in ["App", "Models", "Camera", "Vision", "Audio", "Reviews", "Templates", "Editor", "Printing", "Sharing", "Views", "Resources", "Products"]:
+    for g in ["App", "Models", "Camera", "Media", "Vision", "Audio", "Reviews", "Templates", "Editor", "Printing", "Sharing", "Views", "Resources", "Products"]:
         if g == "Products":
             lines.append(f"\t\t\t\t{products} /* Products */,")
         else:

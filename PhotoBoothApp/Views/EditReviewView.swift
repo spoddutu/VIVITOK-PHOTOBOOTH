@@ -9,6 +9,8 @@ struct EditReviewView: View {
             CompositeReviewView(viewModel: viewModel)
         case .editingSlot:
             SlotCameraStyleEditView(viewModel: viewModel)
+        case .animatedPreview(let mode):
+            AnimatedReviewView(viewModel: viewModel, mode: mode)
         }
     }
 }

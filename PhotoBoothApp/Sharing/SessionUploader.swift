@@ -66,7 +66,7 @@ actor SessionUploader {
                 if ProcessInfo.processInfo.environment["PHOTOBOOTH_SIMULATE_UPLOADS"] == "1" {
                     try await Task.sleep(for: .milliseconds(30))
                 } else {
-                    let contentType = row.objectKey.hasSuffix(".json") ? "application/json" : "image/jpeg"
+                    let contentType = Self.contentType(forObjectKey: row.objectKey)
                     try await uploader.upload(data: data, objectKey: row.objectKey, contentType: contentType)
                 }
                 await store.updateState(id: row.id, state: .done, attempts: row.attempts + 1, lastError: nil)
@@ -89,5 +89,12 @@ actor SessionUploader {
     private func notifyPendingCount() async {
         let count = await store.pendingCount()
         onPendingCountChanged?(count)
+    }
+
+    static func contentType(forObjectKey objectKey: String) -> String {
+        if objectKey.hasSuffix(".json") { return "application/json" }
+        if objectKey.hasSuffix(".mp4") { return "video/mp4" }
+        if objectKey.hasSuffix(".gif") { return "image/gif" }
+        return "image/jpeg"
     }
 }

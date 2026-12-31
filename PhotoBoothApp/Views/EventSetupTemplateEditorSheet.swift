@@ -31,7 +31,11 @@ struct EventSetupTemplateEditorSheet: View {
 
                 Section("Catalog") {
                     Picker("Capture mode", selection: $captureMode) {
-                        ForEach(Array(setupModel.draft.enabledCaptureModes).sorted(by: { $0.rawValue < $1.rawValue }), id: \.self) { mode in
+                        ForEach(
+                            Array(setupModel.draft.enabledCaptureModes.filter(\.usesLayoutTemplates))
+                                .sorted(by: { $0.rawValue < $1.rawValue }),
+                            id: \.self
+                        ) { mode in
                             Text(mode.guestDisplayName).tag(mode)
                         }
                     }

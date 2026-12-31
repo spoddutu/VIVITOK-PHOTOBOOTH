@@ -54,7 +54,8 @@ flowchart LR
 vivitok-photobooth/
 ├── PhotoBoothApp/
 │   ├── App/            # @main, Guided Access helpers, idle timer
-│   ├── Camera/         # AVCaptureSession, exposure/WB lock, per-slot capture
+│   ├── Camera/         # AVCaptureSession, exposure/WB lock, per-slot capture, short clip record
+│   ├── Media/          # Clip encode: boomerang MP4, GIF (off MainActor)
 │   ├── Vision/         # Face/hand pose, stillness debounce
 │   ├── Audio/          # AVAudioSession, TTS, SFSpeechRecognizer, ducking
 │   ├── Editor/         # Core Image, Auto Enhance, StyleProvider (+ cloud stub)
@@ -170,6 +171,7 @@ View models `await` service results and assign `@Observable` properties on the m
 | Offline prompts | `PromptSpeaker` (`AVSpeechSynthesizer`) | `Audio/` |
 | Print | `SilentPrintManager` | `Printing/` |
 | Upload + QR | `SessionUploader`, `QRCodeGenerator`, `OfflineQueueStore` | `Sharing/` |
+| Animated encode | `AnimatedMediaProcessor`, `ClipCaptureConfiguration` | `Media/` |
 | Ratings | `ReviewStore` | `Reviews/` |
 
 ### Camera (`Camera/`)

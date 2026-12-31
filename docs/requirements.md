@@ -38,10 +38,12 @@
 | Template | **1+** templates listed for the chosen capture mode | **0** listed: use the event’s **default template** for that mode (bundled fallback — must be defined in manifest); no template picker |
 | Pose gallery | **1+** pose images configured for the event | **0** poses: skip step |
 
-- **Capture mode values (v1):**
+- **Capture mode values (v1 still layouts + optional animation):**
   - **Single 4×6** postcard (`single_4x6`)
   - **Multi-shot strip** — 2×6 dual strip (`strip_2x6`) or 4×6 three–four frame grid (`grid_4x6`)
-  - **Boomerang / short GIF loop** — *deferred (post–v1)*
+  - **Boomerang** (`boomerang`) — ~2 s front-camera clip → forward + reverse H.264 MP4; QR/share only (no template overlay, no print)
+  - **GIF** (`gif_loop`) — same clip → optimized animated GIF for download; QR/share only
+- **Animated mode defaults:** 2.0 s record after countdown; GIF max width 640 px at ~12 fps; boomerang MP4 max width 720 px; encode off main actor; review is **Retake** / **Looks Good** only (no per-slot edit, filters, stickers, or print). Mixed sessions may include both still layouts and animated rounds under one `sessionId`.
 - **Live mirror preview:** Horizontally mirrored front-camera feed with safe-frame guide overlay — shown only in `framing` and `capturing` after session setup completes.
 
 ### B. Hands-free auto-capture & vision pipeline
@@ -129,7 +131,7 @@
 
 | Category | Requirement |
 | --- | --- |
-| **Latency** | Final capture → composite preview **< 1 s**; filter switch **< 50 ms**; PNG compositing **< 200 ms** |
+| **Latency** | Still: final capture → composite preview **< 1 s**; filter switch **< 50 ms**; PNG compositing **< 200 ms**. Animated: record end → loop preview **< 3 s** at default resolution on target iPad |
 | **Thermal / endurance** | Vision **off** on `idle` and **`sessionSetup`**; ~5 fps in `framing` only; **paused** during `capturing` (countdown/shutter), `reviewEdit`, `printShare`, and `feedback` for 4+ hour events |
 | **Fault tolerance** | Fallback to iPad audio if Anker/hub disconnects; manual capture if face detection times out; queue-and-retry for print, upload, review sync |
 | **Kiosk security** | Guided Access / Single App Mode; `UIApplication.shared.isIdleTimerDisabled = true` |
@@ -140,7 +142,6 @@
 
 ## 4. Out of scope (v1)
 
-- Boomerang / GIF capture mode
 - Cloud AI styles via external APIs (stub `StyleProvider` only)
 - Wake word / wake-phrase indicator on attract (`idle`) — session voice begins only after Tap to Start
 

@@ -4,6 +4,7 @@ import Foundation
 enum EditReviewPhase: Equatable, Sendable {
     case composite
     case editingSlot(slotId: String)
+    case animatedPreview(EventTemplate.CaptureMode)
 }
 
 enum SlotEditTool: String, CaseIterable, Identifiable, Sendable {

@@ -67,7 +67,7 @@ struct LiveCaptureView: View {
             Button {
                 viewModel.tapSnap()
             } label: {
-                Text("Tap to Snap")
+                Text(viewModel.isAnimatedCaptureRound ? "Tap to Record" : "Tap to Snap")
                     .font(.system(size: 32, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
                     .frame(width: 280, height: 280)
@@ -100,8 +100,21 @@ struct LiveCaptureView: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
 
+        case .recording:
+            VStack(spacing: 12) {
+                ProgressView()
+                    .scaleEffect(1.4)
+                    .tint(.red)
+                Text("Recording…")
+                    .font(.title.weight(.bold))
+                    .foregroundStyle(.white)
+            }
+            .padding(32)
+            .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 16))
+            .padding(.bottom, 120)
+
         case .processing:
-            ProgressView("Saving…")
+            ProgressView(viewModel.isAnimatedCaptureRound ? "Creating your loop…" : "Saving…")
                 .font(.title2)
                 .tint(.white)
                 .foregroundStyle(.white)

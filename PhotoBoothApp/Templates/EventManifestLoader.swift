@@ -48,6 +48,7 @@ struct EventManifestLoader: Sendable {
         }
 
         for mode in manifest.enabledCaptureModes {
+            if mode.isAnimated { continue }
             let listed = manifest.templates.filter { $0.captureMode == mode }
             if listed.isEmpty {
                 guard let fallback = manifest.defaultTemplate(for: mode) else {
@@ -67,6 +68,7 @@ struct EventManifestLoader: Sendable {
                 result.isRunnable = false
                 continue
             }
+            if mode.isAnimated { continue }
             guard let entry = manifest.templateCatalogEntry(id: catalogId) else {
                 result.warnings.append("defaultTemplateByMode[\(modeKey)] references missing catalog id \"\(catalogId)\".")
                 result.isRunnable = false

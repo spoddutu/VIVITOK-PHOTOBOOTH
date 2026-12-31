@@ -96,7 +96,7 @@ final class EventSetupViewModel {
             if !result.isRunnable { runnable = false }
         }
 
-        for mode in draft.enabledCaptureModes {
+        for mode in draft.enabledCaptureModes where mode.usesLayoutTemplates {
             let templatesForMode = draft.templates.filter { $0.captureMode == mode }
             if let defaultId = draft.defaultTemplateByMode[mode],
                !templatesForMode.contains(where: { $0.id == defaultId }),

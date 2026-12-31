@@ -55,6 +55,10 @@ final class BoothViewModel {
     private(set) var isRebuildingComposite = false
     private(set) var reviewSummary = ReviewSummary(reviewCount: 0, averageRating: 0, tagCounts: [:])
 
+    /// Loop preview file for the active animated round (before Looks Good).
+    private(set) var animatedPreviewURL: URL?
+    private var pendingAnimatedResult: AnimatedCaptureResult?
+
     // MARK: - Full-composite stickers
 
     private(set) var roundStickerPlacements: [StickerPlacement] = []
@@ -255,16 +259,25 @@ final class BoothViewModel {
     }
 
     var lastCompletedRoundPreview: UIImage? {
-        captureSession?.completedRounds.last?.composite
+        captureSession?.completedRounds.last?.posterPreview
+    }
+
+    var hasPrintableCompletedRounds: Bool {
+        captureSession?.completedRounds.contains(where: \.isPrintable) ?? false
+    }
+
+    var shareShowsPrintColumn: Bool {
+        activeManifest.printEnabled && hasPrintableCompletedRounds
     }
 
     var shareRoundItems: [ShareRoundItem] {
         guard let rounds = captureSession?.completedRounds else { return [] }
-        return rounds.enumerated().map { index, round in
-            ShareRoundItem(
+        return rounds.enumerated().compactMap { index, round in
+            guard round.isPrintable, let preview = round.posterPreview else { return nil }
+            return ShareRoundItem(
                 id: round.id,
                 label: round.displayLabel.isEmpty ? "Layout \(index + 1)" : round.displayLabel,
-                preview: round.composite,
+                preview: preview,
                 isSelected: selectedPrintRoundIds.contains(round.id)
             )
         }
@@ -323,7 +336,8 @@ final class BoothViewModel {
 
         voiceSession.pauseForPrint()
         for round in selected {
-            await silentPrintManager.print(image: round.composite, copies: copiesEach)
+            guard let image = round.layoutComposite else { continue }
+            await silentPrintManager.print(image: image, copies: copiesEach)
         }
         await silentPrintManager.processRetryQueue()
         session.recordPrintsIssued(sheetsNeeded)
@@ -379,6 +393,9 @@ final class BoothViewModel {
         if state == .reviewEdit, case .editingSlot = reviewPhase {
             base.isEditingSlot = true
         }
+        if state == .reviewEdit, case .animatedPreview = reviewPhase {
+            base.isAnimatedRoundReview = true
+        }
         if case .sessionSetup(let step) = state {
             base.setupStep = step
             base.setupChoiceLabels = setupChoices.map(\.displayTitle)
@@ -396,6 +413,13 @@ final class BoothViewModel {
             case .captureMode(let mode):
                 map[VoiceParseContext.normalize(mode.guestDisplayName)] = key
                 map[VoiceParseContext.normalize(mode.rawValue)] = key
+                if mode == .boomerang {
+                    map[VoiceParseContext.normalize("boomerang")] = key
+                }
+                if mode == .gifLoop {
+                    map[VoiceParseContext.normalize("gif")] = key
+                    map[VoiceParseContext.normalize("gif loop")] = key
+                }
             case .template(let entry):
                 for alias in entry.voiceAliases {
                     map[VoiceParseContext.normalize(alias)] = key
@@ -449,6 +473,13 @@ final class BoothViewModel {
         if state == .reviewEdit, case .editingSlot = reviewPhase {
             switch intent {
             case .looksGood, .beginEdit, .retake:
+                return
+            default:
+                break
+            }
+        } else if state == .reviewEdit, case .animatedPreview = reviewPhase {
+            switch intent {
+            case .commitSlotEdit, .cancelSlotEdit, .beginEdit, .selectStyle, .autoEnhance, .undo:
                 return
             default:
                 break
@@ -526,6 +557,10 @@ final class BoothViewModel {
     }
 
     private func retakeFromVoice(slotNumber: Int) {
+        if case .animatedPreview = reviewPhase {
+            retakeAnimatedClip()
+            return
+        }
         guard let template else { return }
         let index = slotNumber - 1
         guard index >= 0, index < template.orderedSlotIds.count else { return }
@@ -848,6 +883,10 @@ final class BoothViewModel {
 
             if choices.isEmpty {
                 if currentStep == .template {
+                    if setupContext.selectedCaptureMode?.isAnimated == true {
+                        index += 1
+                        continue
+                    }
                     guard applyDefaultTemplateSelection() else {
                         lastErrorMessage = "No template available for this mode."
                         await cancelToIdle()
@@ -896,31 +935,44 @@ final class BoothViewModel {
 
     private func completeSessionSetup() async {
         guard var session = captureSession,
-              let mode = setupContext.selectedCaptureMode,
-              let entry = manifestLoader.resolveTemplateEntry(manifest: activeManifest, context: setupContext) else {
-            lastErrorMessage = "Could not resolve template for this session."
+              let mode = setupContext.selectedCaptureMode
+        else {
+            lastErrorMessage = "Could not start this session."
             await cancelToIdle()
             return
         }
 
-        guard let layoutURL = BoothContentPaths.layoutFileURL(
-            fileName: entry.layoutFileName,
-            eventId: activeManifest.eventId
-        ) else {
-            lastErrorMessage = "Template layout not found: \(entry.layoutFileName)"
-            await cancelToIdle()
-            return
-        }
-        do {
-            let loaded = try templateLoader.loadTemplate(from: layoutURL)
-            template = loaded
-            templateLayoutURL = layoutURL.deletingLastPathComponent()
-            session.recordSetup(captureMode: mode, templateCatalogId: entry.id)
+        if mode.isAnimated {
+            template = nil
+            templateLayoutURL = nil
+            session.recordSetup(captureMode: mode, templateCatalogId: nil)
             captureSession = session
-        } catch {
-            lastErrorMessage = error.localizedDescription
-            await cancelToIdle()
-            return
+        } else {
+            guard let entry = manifestLoader.resolveTemplateEntry(manifest: activeManifest, context: setupContext) else {
+                lastErrorMessage = "Could not resolve template for this session."
+                await cancelToIdle()
+                return
+            }
+
+            guard let layoutURL = BoothContentPaths.layoutFileURL(
+                fileName: entry.layoutFileName,
+                eventId: activeManifest.eventId
+            ) else {
+                lastErrorMessage = "Template layout not found: \(entry.layoutFileName)"
+                await cancelToIdle()
+                return
+            }
+            do {
+                let loaded = try templateLoader.loadTemplate(from: layoutURL)
+                template = loaded
+                templateLayoutURL = layoutURL.deletingLastPathComponent()
+                session.recordSetup(captureMode: mode, templateCatalogId: entry.id)
+                captureSession = session
+            } catch {
+                lastErrorMessage = error.localizedDescription
+                await cancelToIdle()
+                return
+            }
         }
 
         let cameraOK = await camera.startSession()
@@ -1006,7 +1058,15 @@ final class BoothViewModel {
     }
 
     func looksGood() {
-        guard state == .reviewEdit, reviewPhase == .composite else { return }
+        guard state == .reviewEdit else { return }
+        switch reviewPhase {
+        case .composite:
+            break
+        case .animatedPreview:
+            break
+        case .editingSlot:
+            return
+        }
         stopReviewTimer()
         retakeSlotId = nil
         isStickerDecorating = false
@@ -1015,9 +1075,22 @@ final class BoothViewModel {
         Task { await commitCurrentRoundAndPromptContinue(source: .looksGood) }
     }
 
+    func retakeAnimatedClip() {
+        guard state == .reviewEdit, case .animatedPreview = reviewPhase else { return }
+        stopReviewTimer()
+        clearAnimatedCaptureDraft()
+        visionMonitor.resetFramingSpell()
+        state = .framing
+    }
+
     private func commitCurrentRoundAndPromptContinue(source: RoundCommitSource) async {
         let allowFallback = source == .reviewTimeout
         isStickerDecorating = false
+
+        if case .animatedPreview = reviewPhase {
+            await commitAnimatedRound(source: source)
+            return
+        }
 
         await rebuildComposite()
         if compositePreview == nil, allowFallback {
@@ -1058,13 +1131,15 @@ final class BoothViewModel {
 
         let label = activeManifest.templateCatalogEntry(id: catalogId)?.displayName ?? template.displayName
         let round = SessionCaptureRound(
-            templateCatalogId: catalogId,
             captureMode: mode,
             displayLabel: label,
-            composite: resolvedComposite,
-            slotImages: editedSlots,
-            slotEditorSnapshots: slotEditorSnapshots,
-            stickerPlacements: roundStickerPlacements
+            media: .layout(
+                templateCatalogId: catalogId,
+                composite: resolvedComposite,
+                slotImages: editedSlots,
+                slotEditorSnapshots: slotEditorSnapshots,
+                stickerPlacements: roundStickerPlacements
+            )
         )
         session.appendCompletedRound(round)
         session.clearActiveCapture()
@@ -1076,6 +1151,44 @@ final class BoothViewModel {
         resetEditorState()
         currentSlotIndex = 0
 
+        finishRoundCommitTransition(source: source)
+    }
+
+    private func commitAnimatedRound(source: RoundCommitSource) async {
+        guard var session = captureSession,
+              let mode = session.captureMode,
+              mode.isAnimated,
+              let result = pendingAnimatedResult
+        else { return }
+
+        do {
+            let persistedURL = try persistAnimatedResult(result, mode: mode, sessionId: session.sessionId)
+            let media: RoundMediaPayload
+            switch mode {
+            case .boomerang:
+                media = .boomerang(mediaFileURL: persistedURL, poster: result.poster)
+            case .gifLoop:
+                media = .gifLoop(mediaFileURL: persistedURL, poster: result.poster)
+            default:
+                return
+            }
+            let round = SessionCaptureRound(
+                captureMode: mode,
+                displayLabel: mode.guestDisplayName,
+                media: media
+            )
+            session.appendCompletedRound(round)
+            session.clearActiveCapture()
+            captureSession = session
+            clearAnimatedCaptureDraft()
+            resetEditorState()
+            finishRoundCommitTransition(source: source)
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    private func finishRoundCommitTransition(source: RoundCommitSource) {
         if source == .reviewTimeout {
             roundCompleteFromReviewTimeout = true
             if !voiceCommandsEnabled {
@@ -1086,6 +1199,32 @@ final class BoothViewModel {
         }
         pendingRoundCommitSource = source
         state = .roundComplete
+    }
+
+    private func persistAnimatedResult(
+        _ result: AnimatedCaptureResult,
+        mode: EventTemplate.CaptureMode,
+        sessionId: UUID
+    ) throws -> URL {
+        let ext = result.mediaFileURL.pathExtension
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+            .appendingPathComponent("PhotoBooth/session-media/\(sessionId.uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let dest = dir.appendingPathComponent("\(mode.rawValue)-\(UUID().uuidString).\(ext)")
+        if FileManager.default.fileExists(atPath: dest.path) {
+            try FileManager.default.removeItem(at: dest)
+        }
+        try FileManager.default.copyItem(at: result.mediaFileURL, to: dest)
+        return dest
+    }
+
+    private func clearAnimatedCaptureDraft() {
+        animatedPreviewURL = nil
+        pendingAnimatedResult = nil
+        compositePreview = nil
+        if case .animatedPreview = reviewPhase {
+            reviewPhase = .composite
+        }
     }
 
     @discardableResult
@@ -1125,7 +1264,7 @@ final class BoothViewModel {
 
     func proceedToPrintShare() {
         guard state == .roundComplete, let session = captureSession, !session.completedRounds.isEmpty else { return }
-        selectedPrintRoundIds = Set(session.completedRounds.map(\.id))
+        selectedPrintRoundIds = Set(session.completedRounds.filter(\.isPrintable).map(\.id))
         state = .printShare
         beginSessionShare()
     }
@@ -1145,22 +1284,35 @@ final class BoothViewModel {
         var payloads: [SessionShareRoundPayload] = []
 
         for (index, round) in session.completedRounds.enumerated() {
-            guard let entry = activeManifest.templateCatalogEntry(id: round.templateCatalogId) else { continue }
-            guard let layoutURL = BoothContentPaths.layoutFileURL(
-                fileName: entry.layoutFileName,
-                eventId: activeManifest.eventId
-            ) else { continue }
-            guard let loadedTemplate = try? templateLoader.loadTemplate(from: layoutURL) else { continue }
             let label = round.displayLabel.isEmpty ? "Layout \(index + 1)" : round.displayLabel
-            payloads.append(
-                SessionShareRoundPayload(
-                    roundId: round.id,
-                    label: label,
-                    template: loadedTemplate,
-                    slotImages: round.slotImages,
-                    composite: round.composite
+            switch round.media {
+            case .layout(let catalogId, let composite, let slotImages, _, _):
+                guard let entry = activeManifest.templateCatalogEntry(id: catalogId) else { continue }
+                guard let layoutURL = BoothContentPaths.layoutFileURL(
+                    fileName: entry.layoutFileName,
+                    eventId: activeManifest.eventId
+                ) else { continue }
+                guard let loadedTemplate = try? templateLoader.loadTemplate(from: layoutURL) else { continue }
+                payloads.append(
+                    .layout(
+                        roundId: round.id,
+                        label: label,
+                        template: loadedTemplate,
+                        slotImages: slotImages,
+                        composite: composite
+                    )
                 )
-            )
+            case .boomerang(let url, let poster), .gifLoop(let url, let poster):
+                payloads.append(
+                    .animated(
+                        roundId: round.id,
+                        label: label,
+                        captureMode: round.captureMode,
+                        mediaFileURL: url,
+                        poster: poster
+                    )
+                )
+            }
         }
 
         guard !payloads.isEmpty else {
@@ -1459,6 +1611,10 @@ final class BoothViewModel {
     }
 
     private func fireShutter() async {
+        if captureSession?.captureMode?.isAnimated == true {
+            await fireAnimatedCapture()
+            return
+        }
         state = .capturing(.shutter)
         state = .capturing(.processing)
         do {
@@ -1467,6 +1623,51 @@ final class BoothViewModel {
             await handleCapturedImage(image)
         } catch {
             lastErrorMessage = error.localizedDescription
+            visionMonitor.resetFramingSpell()
+            state = .framing
+        }
+    }
+
+    private func fireAnimatedCapture() async {
+        guard let mode = captureSession?.captureMode, mode.isAnimated else {
+            visionMonitor.resetFramingSpell()
+            state = .framing
+            return
+        }
+
+        state = .capturing(.shutter)
+        let duration = ClipCaptureConfiguration.recordDurationSeconds
+        let progressTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            let steps = 20
+            for step in 0 ... steps {
+                guard !Task.isCancelled else { return }
+                let progress = Double(step) / Double(steps)
+                if case .capturing = self.state {
+                    self.state = .capturing(.recording(progress: min(progress, 1)))
+                }
+                if step < steps {
+                    try? await Task.sleep(nanoseconds: UInt64(duration / Double(steps) * 1_000_000_000))
+                }
+            }
+        }
+
+        do {
+            try await camera.lockExposureFocusWhiteBalance()
+            let forwardClip = try await camera.recordClip(duration: duration)
+            progressTask.cancel()
+            state = .capturing(.processing)
+            let processed = try await AnimatedMediaProcessor.process(forwardClipURL: forwardClip, mode: mode)
+            pendingAnimatedResult = processed
+            animatedPreviewURL = processed.mediaFileURL
+            compositePreview = processed.poster
+            reviewPhase = .animatedPreview(mode)
+            visionMonitor.resetFramingSpell()
+            state = .reviewEdit
+        } catch {
+            progressTask.cancel()
+            lastErrorMessage = error.localizedDescription
+            clearAnimatedCaptureDraft()
             visionMonitor.resetFramingSpell()
             state = .framing
         }
@@ -1554,6 +1755,8 @@ final class BoothViewModel {
     }
 
     private func resetEditorState() {
+        animatedPreviewURL = nil
+        pendingAnimatedResult = nil
         reviewPhase = .composite
         selectedReviewSlotId = nil
         slotEditorSnapshots.removeAll()
@@ -1732,7 +1935,7 @@ final class BoothViewModel {
     }
 
     private func handleReviewTimeout() async {
-        guard postCaptureEditEnabled, state == .reviewEdit else { return }
+        guard postCaptureEditEnabled, state == .reviewEdit, reviewPhase == .composite else { return }
         stopReviewTimer()
         if case .editingSlot = reviewPhase {
             cancelSlotEdit()
@@ -1784,9 +1987,16 @@ final class BoothViewModel {
     }
 
     var progressText: String {
+        if let mode = captureSession?.captureMode, mode.isAnimated {
+            return mode.guestDisplayName
+        }
         guard let template, let session = captureSession else { return "" }
         let filled = session.filledSlotCount(in: template)
         return "Photo \(min(filled + (state == .framing ? 1 : 0), template.slots.count)) of \(template.slots.count)"
+    }
+
+    var isAnimatedCaptureRound: Bool {
+        captureSession?.captureMode?.isAnimated == true
     }
 }
 

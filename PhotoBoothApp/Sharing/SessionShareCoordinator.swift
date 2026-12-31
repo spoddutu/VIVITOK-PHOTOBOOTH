@@ -1,15 +1,24 @@
 import Foundation
 import UIKit
 
-struct SessionShareRoundPayload: Sendable {
-    let roundId: UUID
-    let label: String
-    let template: EventTemplate
-    let slotImages: [String: UIImage]
-    let composite: UIImage
+enum SessionShareRoundPayload: Sendable {
+    case layout(
+        roundId: UUID,
+        label: String,
+        template: EventTemplate,
+        slotImages: [String: UIImage],
+        composite: UIImage
+    )
+    case animated(
+        roundId: UUID,
+        label: String,
+        captureMode: EventTemplate.CaptureMode,
+        mediaFileURL: URL,
+        poster: UIImage
+    )
 }
 
-/// Exports edited slot JPEGs + composites, enqueues uploads, and writes gallery manifest payloads.
+/// Exports session assets, enqueues uploads, and writes gallery manifest payloads.
 enum SessionShareCoordinator {
     static func prepareAndEnqueue(
         eventId: String,
@@ -31,56 +40,114 @@ enum SessionShareCoordinator {
         var latestCompositeURL = ""
 
         for (index, round) in rounds.enumerated() {
-            let prefix = round.roundId.uuidString
-            var slotKeys: [String: String] = [:]
+            switch round {
+            case .layout(let roundId, let label, let template, let slotImages, let composite):
+                let prefix = roundId.uuidString
+                var slotKeys: [String: String] = [:]
 
-            for slotId in round.template.orderedSlotIds {
-                guard let image = round.slotImages[slotId] else { continue }
-                let assetId = "round-\(prefix)/slot-\(slotId)"
-                let fileURL = exportDir.appendingPathComponent("\(assetId).jpg")
-                try writeJPEG(image, to: fileURL)
-                let key = SessionSharePaths.objectKey(eventId: eventId, sessionId: sessionId, assetId: assetId)
-                slotKeys[slotId] = assetId
-                pending.append(pendingRow(eventId: eventId, sessionId: sessionId, assetId: assetId, key: key, path: fileURL.path))
-            }
+                for slotId in template.orderedSlotIds {
+                    guard let image = slotImages[slotId] else { continue }
+                    let assetId = "round-\(prefix)/slot-\(slotId)"
+                    let fileURL = exportDir.appendingPathComponent("\(assetId).jpg")
+                    try writeJPEG(image, to: fileURL)
+                    let key = SessionSharePaths.objectKey(eventId: eventId, sessionId: sessionId, assetId: assetId)
+                    slotKeys[slotId] = assetId
+                    pending.append(pendingRow(eventId: eventId, sessionId: sessionId, assetId: assetId, key: key, path: fileURL.path))
+                }
 
-            let compositeAssetId = "round-\(prefix)/composite"
-            let compositeURL = exportDir.appendingPathComponent("\(compositeAssetId).jpg")
-            try writeJPEG(round.composite, to: compositeURL)
-            let compositeKey = SessionSharePaths.objectKey(
-                eventId: eventId,
-                sessionId: sessionId,
-                assetId: compositeAssetId
-            )
-            pending.append(
-                pendingRow(
+                let compositeAssetId = "round-\(prefix)/composite"
+                let compositeURL = exportDir.appendingPathComponent("\(compositeAssetId).jpg")
+                try writeJPEG(composite, to: compositeURL)
+                let compositeKey = SessionSharePaths.objectKey(
                     eventId: eventId,
                     sessionId: sessionId,
-                    assetId: compositeAssetId,
-                    key: compositeKey,
-                    path: compositeURL.path
+                    assetId: compositeAssetId
                 )
-            )
-
-            let compositePublicURL = "\(publicBase)/\(compositeKey)"
-            latestCompositeURL = compositePublicURL
-
-            let roundSlots = round.template.orderedSlotIds.compactMap { slotId -> GalleryManifest.Slot? in
-                guard let assetId = slotKeys[slotId] else { return nil }
-                let key = SessionSharePaths.objectKey(eventId: eventId, sessionId: sessionId, assetId: assetId)
-                return GalleryManifest.Slot(slotId: slotId, url: "\(publicBase)/\(key)")
-            }
-            galleryRounds.append(
-                GalleryManifest.Round(
-                    roundId: prefix,
-                    label: round.label,
-                    compositeURL: compositePublicURL,
-                    slots: roundSlots
+                pending.append(
+                    pendingRow(
+                        eventId: eventId,
+                        sessionId: sessionId,
+                        assetId: compositeAssetId,
+                        key: compositeKey,
+                        path: compositeURL.path
+                    )
                 )
-            )
 
-            if index == rounds.count - 1 {
-                legacySlots = roundSlots
+                let compositePublicURL = "\(publicBase)/\(compositeKey)"
+                latestCompositeURL = compositePublicURL
+
+                let roundSlots = template.orderedSlotIds.compactMap { slotId -> GalleryManifest.Slot? in
+                    guard let assetId = slotKeys[slotId] else { return nil }
+                    let key = SessionSharePaths.objectKey(eventId: eventId, sessionId: sessionId, assetId: assetId)
+                    return GalleryManifest.Slot(slotId: slotId, url: "\(publicBase)/\(key)")
+                }
+                galleryRounds.append(
+                    GalleryManifest.Round(
+                        roundId: prefix,
+                        label: label,
+                        compositeURL: compositePublicURL,
+                        slots: roundSlots
+                    )
+                )
+
+                if index == rounds.count - 1 {
+                    legacySlots = roundSlots
+                }
+
+            case .animated(let roundId, let label, let captureMode, let mediaFileURL, let poster):
+                let prefix = roundId.uuidString
+                let ext = captureMode == .gifLoop ? "gif" : "mp4"
+                let animationAssetId = "round-\(prefix)/animation"
+                let animationExportURL = exportDir.appendingPathComponent("\(animationAssetId).\(ext)")
+                try copyFile(from: mediaFileURL, to: animationExportURL)
+                let animationKey = SessionSharePaths.objectKey(
+                    eventId: eventId,
+                    sessionId: sessionId,
+                    assetId: animationAssetId,
+                    fileExtension: ext
+                )
+                pending.append(
+                    pendingRow(
+                        eventId: eventId,
+                        sessionId: sessionId,
+                        assetId: animationAssetId,
+                        key: animationKey,
+                        path: animationExportURL.path
+                    )
+                )
+
+                let posterAssetId = "round-\(prefix)/poster"
+                let posterURL = exportDir.appendingPathComponent("\(posterAssetId).jpg")
+                try writeJPEG(poster, to: posterURL)
+                let posterKey = SessionSharePaths.objectKey(
+                    eventId: eventId,
+                    sessionId: sessionId,
+                    assetId: posterAssetId
+                )
+                pending.append(
+                    pendingRow(
+                        eventId: eventId,
+                        sessionId: sessionId,
+                        assetId: posterAssetId,
+                        key: posterKey,
+                        path: posterURL.path
+                    )
+                )
+
+                let posterPublic = "\(publicBase)/\(posterKey)"
+                let animationPublic = "\(publicBase)/\(animationKey)"
+                latestCompositeURL = posterPublic
+
+                galleryRounds.append(
+                    GalleryManifest.Round(
+                        roundId: prefix,
+                        label: label,
+                        compositeURL: posterPublic,
+                        slots: [],
+                        animationURL: animationPublic,
+                        animationKind: captureMode == .gifLoop ? "gif" : "mp4"
+                    )
+                )
             }
         }
 
@@ -122,6 +189,13 @@ enum SessionShareCoordinator {
         )
 
         try await store.enqueueSessionItems(pending)
+    }
+
+    private static func copyFile(from source: URL, to destination: URL) throws {
+        if FileManager.default.fileExists(atPath: destination.path) {
+            try FileManager.default.removeItem(at: destination)
+        }
+        try FileManager.default.copyItem(at: source, to: destination)
     }
 
     private static func pendingRow(

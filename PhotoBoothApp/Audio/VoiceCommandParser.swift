@@ -93,6 +93,16 @@ struct VoiceCommandParser: Sendable {
             return .none
         }
 
+        if context.isAnimatedRoundReview {
+            if matches(phrase, any: ["retake", "again", "do over", "redo"]) {
+                return .retake(slotNumber: 1)
+            }
+            if matches(phrase, any: ["looks good", "look good", "next", "continue"]) {
+                return .looksGood
+            }
+            return .none
+        }
+
         if let slot = retakeSlotNumber(from: phrase) {
             return .retake(slotNumber: slot)
         }

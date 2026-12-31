@@ -29,7 +29,7 @@ struct CaptureSession: Sendable {
 
     mutating func recordSetup(
         captureMode: EventTemplate.CaptureMode,
-        templateCatalogId: String
+        templateCatalogId: String? = nil
     ) {
         self.captureMode = captureMode
         self.templateCatalogId = templateCatalogId

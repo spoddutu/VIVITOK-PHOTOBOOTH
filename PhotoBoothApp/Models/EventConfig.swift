@@ -47,6 +47,8 @@ struct EventTemplate: Codable, Sendable {
         case single4x6 = "single_4x6"
         case strip2x6 = "strip_2x6"
         case grid4x6 = "grid_4x6"
+        case boomerang = "boomerang"
+        case gifLoop = "gif_loop"
     }
 
     struct Canvas: Codable, Sendable {

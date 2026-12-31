@@ -40,7 +40,7 @@ struct BoothRootView: View {
                         shareStatus: viewModel.shareStatusMessage,
                         printStatus: viewModel.silentPrintManager.lastErrorMessage,
                         isPrinting: viewModel.silentPrintManager.isPrinting,
-                        printEnabled: viewModel.activeManifest.printEnabled,
+                        printEnabled: viewModel.shareShowsPrintColumn,
                         printsRemaining: viewModel.printsRemainingThisSession,
                         roundItems: viewModel.shareRoundItems,
                         copies: $viewModel.printCopies,

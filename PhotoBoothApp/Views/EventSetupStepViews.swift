@@ -75,7 +75,7 @@ struct EventSetupModesStepView: View {
             } header: {
                 Text("Capture modes")
             } footer: {
-                Text("Default template per mode is chosen in the Templates step when multiple layouts exist.")
+                Text("Boomerang and GIF do not use frame templates. Other modes use the Templates step when multiple layouts exist.")
             }
         }
     }

@@ -203,6 +203,18 @@ extension EventTemplate.CaptureMode {
         case .single4x6: return "Single 4×6 Postcard"
         case .strip2x6: return "2×6 Photo Strip"
         case .grid4x6: return "4×6 Multi-Photo Grid"
+        case .boomerang: return "Boomerang"
+        case .gifLoop: return "GIF"
         }
     }
+
+    var isAnimated: Bool {
+        switch self {
+        case .boomerang, .gifLoop: return true
+        default: return false
+        }
+    }
+
+    /// Modes that use slot templates and silent print.
+    var usesLayoutTemplates: Bool { !isAnimated }
 }

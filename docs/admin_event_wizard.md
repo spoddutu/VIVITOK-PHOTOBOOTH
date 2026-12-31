@@ -13,7 +13,7 @@ Create and edit booth events on the iPad without hand-editing JSON. Content is w
 | Step | What you set |
 | --- | --- |
 | **1. Basics** | Event ID (slug), display name, gallery URL, optional Google review URL, print/sticker limits |
-| **2. Modes** | Which capture patterns guests see (`single_4x6`, `grid_4x6`, `strip_2x6`) |
+| **2. Modes** | Which capture patterns guests see (`single_4x6`, `grid_4x6`, `strip_2x6`, optional `boomerang`, `gif_loop`) |
 | **3. Templates** | Add frames: **preset layout + overlay PNG**, or **link shared layout JSON** and add an event overlay |
 | **4. Poses** | Optional pose gallery images |
 | **5. Stickers** | Optional sticker PNGs |

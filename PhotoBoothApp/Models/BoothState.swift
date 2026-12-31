@@ -23,6 +23,7 @@ enum SessionSetupStep: Equatable, Sendable, CaseIterable {
 enum CaptureSubphase: Equatable, Sendable {
     case countdown(remaining: Int)
     case shutter
+    case recording(progress: Double)
     case processing
 }
 

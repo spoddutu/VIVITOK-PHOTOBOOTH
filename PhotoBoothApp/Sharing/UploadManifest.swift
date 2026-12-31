@@ -46,8 +46,27 @@ struct GalleryManifest: Codable, Sendable {
     struct Round: Codable, Sendable {
         let roundId: String
         let label: String
+        /// Layout composite or animated poster JPEG.
         let compositeURL: String
         let slots: [Slot]
+        let animationURL: String?
+        let animationKind: String?
+
+        init(
+            roundId: String,
+            label: String,
+            compositeURL: String,
+            slots: [Slot],
+            animationURL: String? = nil,
+            animationKind: String? = nil
+        ) {
+            self.roundId = roundId
+            self.label = label
+            self.compositeURL = compositeURL
+            self.slots = slots
+            self.animationURL = animationURL
+            self.animationKind = animationKind
+        }
     }
 }
 
@@ -56,8 +75,13 @@ enum SessionSharePaths {
         "events/\(eventId)/sessions/\(sessionId.uuidString)"
     }
 
-    static func objectKey(eventId: String, sessionId: UUID, assetId: String) -> String {
-        "\(objectKeyPrefix(eventId: eventId, sessionId: sessionId))/\(assetId).jpg"
+    static func objectKey(
+        eventId: String,
+        sessionId: UUID,
+        assetId: String,
+        fileExtension: String = "jpg"
+    ) -> String {
+        "\(objectKeyPrefix(eventId: eventId, sessionId: sessionId))/\(assetId).\(fileExtension)"
     }
 
     /// Flat index for web gallery `/s/:sessionId` when CDN maps this path publicly.

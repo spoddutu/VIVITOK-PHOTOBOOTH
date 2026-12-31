@@ -33,6 +33,8 @@ final class CameraManager: NSObject {
 
     let session = AVCaptureSession()
     private let photoOutput = AVCapturePhotoOutput()
+    private let movieOutput = AVCaptureMovieFileOutput()
+    private var movieOutputAttached = false
     private let videoOutput = AVCaptureVideoDataOutput()
     private let videoQueue = DispatchQueue(label: "com.vivitok.camera.video", qos: .userInitiated)
     private var captureDevice: AVCaptureDevice?
@@ -46,6 +48,8 @@ final class CameraManager: NSObject {
     private(set) var horizonCaptureRotationAngle: CGFloat = 90
     weak var rotationAngleProvider: (any CameraRotationAngleProviding)?
     private var photoContinuation: CheckedContinuation<UIImage, Error>?
+    private var movieContinuation: CheckedContinuation<URL, Error>?
+    private var activeMovieURL: URL?
 
     func updateHorizonCaptureRotation(angle: CGFloat) {
         horizonCaptureRotationAngle = angle
@@ -63,6 +67,9 @@ final class CameraManager: NSObject {
             applyCurrentInterfaceRotation(to: conn)
         }
         if let conn = videoOutput.connection(with: .video) {
+            applyCurrentInterfaceRotation(to: conn)
+        }
+        if movieOutputAttached, let conn = movieOutput.connection(with: .video) {
             applyCurrentInterfaceRotation(to: conn)
         }
     }
@@ -311,6 +318,182 @@ final class CameraManager: NSObject {
                 settings.isHighResolutionPhotoEnabled = true
             }
             photoOutput.capturePhoto(with: settings, delegate: self)
+        }
+    }
+
+    private func ensureMovieOutputAttached() throws {
+        guard !usesSimulatorFallback else { return }
+        guard isRunning else { throw CameraManagerError.notRunning }
+        refreshCaptureRotationFromProvider()
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        if movieOutputAttached, session.outputs.contains(movieOutput) {
+            syncOutputRotationConnections()
+            return
+        }
+        guard session.canAddOutput(movieOutput) else { throw CameraManagerError.configurationFailed }
+        session.addOutput(movieOutput)
+        if let connection = movieOutput.connection(with: .video) {
+            connection.automaticallyAdjustsVideoMirroring = false
+            if connection.isVideoMirroringSupported {
+                connection.isVideoMirrored = true
+            }
+            applyCurrentInterfaceRotation(to: connection)
+        }
+        movieOutputAttached = true
+    }
+
+    func recordClip(duration: TimeInterval) async throws -> URL {
+        guard isRunning else { throw CameraManagerError.notRunning }
+
+        let clipsDir = FileManager.default.temporaryDirectory.appendingPathComponent("vivitok-clips", isDirectory: true)
+        try FileManager.default.createDirectory(at: clipsDir, withIntermediateDirectories: true)
+        let outputURL = clipsDir.appendingPathComponent("\(UUID().uuidString).mov")
+
+        if usesSimulatorFallback {
+            return try await Self.writeSimulatorClip(to: outputURL, duration: duration)
+        }
+
+        try ensureMovieOutputAttached()
+        syncOutputRotationConnections()
+
+        if movieOutput.isRecording {
+            movieOutput.stopRecording()
+            try? await Task.sleep(for: .milliseconds(120))
+        }
+
+        return try await withCheckedThrowingContinuation { continuation in
+            movieContinuation = continuation
+            activeMovieURL = outputURL
+            movieOutput.startRecording(to: outputURL, recordingDelegate: self)
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let steps = 20
+                for step in 1 ... steps {
+                    try? await Task.sleep(
+                        nanoseconds: UInt64(duration / Double(steps) * 1_000_000_000)
+                    )
+                    guard self.movieOutput.isRecording else { break }
+                    // Progress is surfaced by BoothViewModel during recording subphase.
+                    _ = step
+                }
+                if self.movieOutput.isRecording {
+                    self.movieOutput.stopRecording()
+                }
+            }
+        }
+    }
+
+    /// Short color-gradient clip when Simulator has no camera hardware.
+    private static func writeSimulatorClip(to url: URL, duration: TimeInterval) async throws -> URL {
+        try await Task.detached {
+            if FileManager.default.fileExists(atPath: url.path) {
+                try FileManager.default.removeItem(at: url)
+            }
+            let fps: Int32 = 15
+            let frameCount = max(4, Int(duration * Double(fps)))
+            let width = 720
+            let height = 1280
+            let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+            let settings: [String: Any] = [
+                AVVideoCodecKey: AVVideoCodecType.h264,
+                AVVideoWidthKey: width,
+                AVVideoHeightKey: height,
+            ]
+            let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
+            input.expectsMediaDataInRealTime = false
+            let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+                assetWriterInput: input,
+                sourcePixelBufferAttributes: [
+                    kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                    kCVPixelBufferWidthKey as String: width,
+                    kCVPixelBufferHeightKey as String: height,
+                ]
+            )
+            guard writer.canAdd(input) else { throw CameraManagerError.captureFailed }
+            writer.add(input)
+            guard writer.startWriting() else { throw CameraManagerError.captureFailed }
+            writer.startSession(atSourceTime: .zero)
+
+            let frameDuration = CMTime(value: 1, timescale: fps)
+            let renderer = UIGraphicsImageRenderer(size: CGSize(width: width, height: height))
+            for index in 0 ..< frameCount {
+                while !input.isReadyForMoreMediaData {
+                    try await Task.sleep(nanoseconds: 2_000_000)
+                }
+                let image = renderer.image { ctx in
+                    let hue = CGFloat(index) / CGFloat(frameCount)
+                    UIColor(hue: hue, saturation: 0.55, brightness: 0.85, alpha: 1).setFill()
+                    ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+                    let attrs: [NSAttributedString.Key: Any] = [
+                        .font: UIFont.boldSystemFont(ofSize: 48),
+                        .foregroundColor: UIColor.white,
+                    ]
+                    ("Simulator clip" as NSString).draw(
+                        at: CGPoint(x: 40, y: height / 2),
+                        withAttributes: attrs
+                    )
+                }
+                guard let cg = image.cgImage,
+                      let buffer = pixelBuffer(from: cg, width: width, height: height)
+                else {
+                    throw CameraManagerError.captureFailed
+                }
+                let time = CMTimeMultiply(frameDuration, multiplier: Int32(index))
+                adaptor.append(buffer, withPresentationTime: time)
+            }
+            input.markAsFinished()
+            await writer.finishWriting()
+            guard writer.status == .completed else { throw CameraManagerError.captureFailed }
+            return url
+        }.value
+    }
+
+    private nonisolated static func pixelBuffer(from image: CGImage, width: Int, height: Int) -> CVPixelBuffer? {
+        var buffer: CVPixelBuffer?
+        guard CVPixelBufferCreate(
+            kCFAllocatorDefault,
+            width,
+            height,
+            kCVPixelFormatType_32BGRA,
+            nil,
+            &buffer
+        ) == kCVReturnSuccess,
+            let pixelBuffer = buffer
+        else { return nil }
+        CVPixelBufferLockBaseAddress(pixelBuffer, [])
+        defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, []) }
+        guard let ctx = CGContext(
+            data: CVPixelBufferGetBaseAddress(pixelBuffer),
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: CVPixelBufferGetBytesPerRow(pixelBuffer),
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        ) else { return nil }
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return pixelBuffer
+    }
+}
+
+extension CameraManager: AVCaptureFileOutputRecordingDelegate {
+    nonisolated func fileOutput(
+        _ output: AVCaptureFileOutput,
+        didFinishRecordingTo outputFileURL: URL,
+        from connections: [AVCaptureConnection],
+        error: Error?
+    ) {
+        Task { @MainActor in
+            if let error {
+                movieContinuation?.resume(throwing: error)
+                movieContinuation = nil
+                activeMovieURL = nil
+                return
+            }
+            movieContinuation?.resume(returning: outputFileURL)
+            movieContinuation = nil
+            activeMovieURL = nil
         }
     }
 }

@@ -10,6 +10,8 @@ struct VoiceParseContext: Equatable, Sendable {
     var setupAliases: [String: String]
     /// When true, review/edit voice maps to per-slot edit (adjust/filters/crop), not composite “looks good”.
     var isEditingSlot: Bool = false
+    /// Boomerang / GIF review — retake whole clip only.
+    var isAnimatedRoundReview: Bool = false
 
     static let defaultComplimentTags = [
         "Fun props!",
